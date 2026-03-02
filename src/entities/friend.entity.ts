@@ -1,0 +1,23 @@
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { UserEntity } from './user.entity';
+import { EFriendshipStatus } from './enum';
+
+@Entity('friends')
+export class FriendEntity {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'enum', enum: EFriendshipStatus, default: EFriendshipStatus.PENDING })
+  status: EFriendshipStatus;
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  createAt: Date;
+
+  @ManyToOne(() => UserEntity, user => user.friendsInitiated)
+  @JoinColumn()
+  user1: UserEntity;
+
+  @ManyToOne(() => UserEntity, user => user.friendsReceived)
+  @JoinColumn()
+  user2: UserEntity;
+}
