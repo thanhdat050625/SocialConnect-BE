@@ -4,7 +4,7 @@ import { AppService } from './app.service';
 
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UserEntity } from './entities/user';
+import { UserEntity } from './entities/user.entity';
 
 @Module({
   imports: [
