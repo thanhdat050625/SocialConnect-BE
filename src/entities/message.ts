@@ -16,7 +16,7 @@ export class MessageEntity {
   text: string;
 
   @Column({ nullable: true })
-  replyToMessageID: string;
+  replyToMessageId: string;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createAt: Date;

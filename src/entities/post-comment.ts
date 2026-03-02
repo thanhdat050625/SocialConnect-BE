@@ -4,8 +4,8 @@ import { PostEntity } from './post';
 
 @Entity('post_comments')
 export class PostCommentEntity {
-  @PrimaryGeneratedColumn({ type: 'bigint' })
-  id: string;
+  @PrimaryGeneratedColumn('increment')
+  id: number;
 
   @Column({ type: 'text' })
   content: string;
@@ -16,7 +16,7 @@ export class PostCommentEntity {
   @ManyToOne(() => PostEntity, post => post.comments, { onDelete: 'CASCADE' })
   post: PostEntity;
 
-  @ManyToOne(() => PostCommentEntity, comment => comment.replies, { nullable: true })
+  @ManyToOne(() => PostCommentEntity, comment => comment.replies, { nullable: true, onDelete: 'SET NULL' })
   parentComment: PostCommentEntity;
 
   @OneToMany(() => PostCommentEntity, comment => comment.parentComment)

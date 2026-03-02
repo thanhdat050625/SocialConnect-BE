@@ -4,8 +4,8 @@ import { ENotiType } from './enum';
 
 @Entity('notifications')
 export class NotificationEntity {
-  @PrimaryGeneratedColumn({ type: 'bigint' })
-  id: string;
+  @PrimaryGeneratedColumn('increment')
+  id: number;
 
   @Column({ type: 'enum', enum: ENotiType })
   type: ENotiType;

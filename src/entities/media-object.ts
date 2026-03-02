@@ -7,10 +7,10 @@ export class MediaObjectEntity {
   publicId: string;
 
   @Column({ type: 'bigint', nullable: true })
-  width: string;
+  width: number;
 
   @Column({ type: 'bigint', nullable: true })
-  height: string;
+  height: number;
 
   @Column({ nullable: true })
   resourceType: string;
@@ -22,7 +22,7 @@ export class MediaObjectEntity {
   createdAt: Date;
 
   @Column({ type: 'bigint', nullable: true })
-  bytes: string;
+  bytes: number;
 
   @Column()
   secureUrl: string;
