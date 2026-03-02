@@ -1,17 +1,17 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
-import { PostEntity } from './post.entity';
-import { MediaObjectEntity } from './media-object.entity';
+import { MessageEntity } from './message';
+import { MediaObjectEntity } from './media-object';
 
-@Entity('post_attachments')
-export class PostAttachmentEntity {
+@Entity('message_attachments')
+export class MessageAttachmentEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
 
-  @ManyToOne(() => PostEntity, post => post.attachments, { onDelete: 'CASCADE' })
-  post: PostEntity;
+  @ManyToOne(() => MessageEntity, message => message.attachments, { onDelete: 'CASCADE' })
+  message: MessageEntity;
 
   @ManyToOne(() => MediaObjectEntity)
   @JoinColumn({ name: 'mediaPublicId' })

@@ -4,21 +4,21 @@ import { AppService } from './app.service';
 
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UserEntity } from './entities/user.entity';
-import { UserLocationEntity } from './entities/user-location.entity';
-import { PostEntity } from './entities/post.entity';
-import { PostLikeEntity } from './entities/post-like.entity';
-import { PostSaveEntity } from './entities/post-save.entity';
-import { PostCommentEntity } from './entities/post-comment.entity';
-import { PostAttachmentEntity } from './entities/post-attachment.entity';
-import { FriendEntity } from './entities/friend.entity';
-import { BlockEntity } from './entities/block.entity';
-import { ReportEntity } from './entities/report.entity';
-import { NotificationEntity } from './entities/notification.entity';
-import { ConversationEntity } from './entities/conversation.entity';
-import { MessageEntity } from './entities/message.entity';
-import { MessageAttachmentEntity } from './entities/message-attachment.entity';
-import { MediaObjectEntity } from './entities/media-object.entity';
+import { UserEntity } from './entities/user';
+import { UserLocationEntity } from './entities/user-location';
+import { PostEntity } from './entities/post';
+import { PostLikeEntity } from './entities/post-like';
+import { PostSaveEntity } from './entities/post-save';
+import { PostCommentEntity } from './entities/post-comment';
+import { PostAttachmentEntity } from './entities/post-attachment';
+import { FriendEntity } from './entities/friend';
+import { BlockEntity } from './entities/block';
+import { ReportEntity } from './entities/report';
+import { NotificationEntity } from './entities/notification';
+import { ConversationEntity } from './entities/conversation';
+import { MessageEntity } from './entities/message';
+import { MessageAttachmentEntity } from './entities/message-attachment';
+import { MediaObjectEntity } from './entities/media-object';
 
 @Module({
   imports: [
