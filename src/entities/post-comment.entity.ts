@@ -1,0 +1,24 @@
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany } from 'typeorm';
+import { UserEntity } from './user.entity';
+import { PostEntity } from './post.entity';
+
+@Entity('post_comments')
+export class PostCommentEntity {
+  @PrimaryGeneratedColumn({ type: 'bigint' })
+  id: string;
+
+  @Column({ type: 'text' })
+  content: string;
+
+  @ManyToOne(() => UserEntity, user => user.comments, { onDelete: 'CASCADE' })
+  user: UserEntity;
+
+  @ManyToOne(() => PostEntity, post => post.comments, { onDelete: 'CASCADE' })
+  post: PostEntity;
+
+  @ManyToOne(() => PostCommentEntity, comment => comment.replies, { nullable: true })
+  parentComment: PostCommentEntity;
+
+  @OneToMany(() => PostCommentEntity, comment => comment.parentComment)
+  replies: PostCommentEntity[];
+}
