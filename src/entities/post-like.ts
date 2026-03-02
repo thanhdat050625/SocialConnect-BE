@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, ManyToOne } from 'typeorm';
-import { UserEntity } from './user.entity';
-import { PostEntity } from './post.entity';
+import { UserEntity } from './user';
+import { PostEntity } from './post';
 
 @Entity('post_likes')
 export class PostLikeEntity {

@@ -1,16 +1,16 @@
 import { Entity, Column, PrimaryGeneratedColumn, OneToOne, OneToMany } from 'typeorm';
 import { EUserGender, EUserRole } from './enum';
-import { UserLocationEntity } from './user-location.entity';
-import { PostEntity } from './post.entity';
-import { PostLikeEntity } from './post-like.entity';
-import { PostSaveEntity } from './post-save.entity';
-import { PostCommentEntity } from './post-comment.entity';
-import { FriendEntity } from './friend.entity';
-import { BlockEntity } from './block.entity';
-import { ReportEntity } from './report.entity';
-import { MessageEntity } from './message.entity';
-import { NotificationEntity } from './notification.entity';
-import { MediaObjectEntity } from './media-object.entity';
+import { UserLocationEntity } from './user-location';
+import { PostEntity } from './post';
+import { PostLikeEntity } from './post-like';
+import { PostSaveEntity } from './post-save';
+import { PostCommentEntity } from './post-comment';
+import { FriendEntity } from './friend';
+import { BlockEntity } from './block';
+import { ReportEntity } from './report';
+import { MessageEntity } from './message';
+import { NotificationEntity } from './notification';
+import { MediaObjectEntity } from './media-object';
 
 @Entity('users')
 export class UserEntity {
@@ -62,7 +62,6 @@ export class UserEntity {
   @Column({ default: false })
   isBlock: boolean;
 
-  // --- Mối quan hệ (Relations) ---
   @OneToOne(() => UserLocationEntity, location => location.user)
   location: UserLocationEntity;
 

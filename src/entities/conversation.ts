@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany, ManyToMany, JoinTable } from 'typeorm';
-import { MessageEntity } from './message.entity';
-import { UserEntity } from './user.entity';
+import { MessageEntity } from './message';
+import { UserEntity } from './user';
 
 @Entity('conversations')
 export class ConversationEntity {

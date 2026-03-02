@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany } from 'typeorm';
-import { UserEntity } from './user.entity';
-import { PostEntity } from './post.entity';
+import { UserEntity } from './user';
+import { PostEntity } from './post';
 
 @Entity('post_comments')
 export class PostCommentEntity {
