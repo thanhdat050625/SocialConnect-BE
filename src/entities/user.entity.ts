@@ -62,7 +62,6 @@ export class UserEntity {
   @Column({ default: false })
   isBlock: boolean;
 
-  // --- Mối quan hệ (Relations) ---
   @OneToOne(() => UserLocationEntity, location => location.user)
   location: UserLocationEntity;
 
