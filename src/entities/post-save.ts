@@ -1,7 +1,8 @@
-import { Entity, PrimaryGeneratedColumn, ManyToOne } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, ManyToOne, Index } from 'typeorm';
 import { UserEntity } from './user';
 import { PostEntity } from './post';
 
+@Index(['user', 'post'], { unique: true })
 @Entity('post_saves')
 export class PostSaveEntity {
   @PrimaryGeneratedColumn('uuid')

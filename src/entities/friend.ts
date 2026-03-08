@@ -1,7 +1,8 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { UserEntity } from './user';
 import { EFriendshipStatus } from './enum';
 
+@Index(['user1', 'user2'], { unique: true })
 @Entity('friends')
 export class FriendEntity {
   @PrimaryGeneratedColumn('uuid')
