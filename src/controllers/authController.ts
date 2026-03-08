@@ -19,11 +19,14 @@ export class AuthController {
     async register(@Body() payload: CreateUserDto) {
         pendingUserCache.set(`pending_${payload.email}`, payload);
 
-        await this.otpService.sendOtpToEmail(payload.email);
-
-        return {
-            message: "Thông tin hợp lệ. Đã gửi OTP đến email, vui lòng xác thực.",
-        };
+        try {
+            await this.otpService.sendOtpToEmail(payload.email);
+            return {
+                message: "Thông tin hợp lệ. Đã gửi OTP đến email, vui lòng xác thực.",
+            };
+        } catch (err) {
+            throw new ConflictException(err.message || "Không thể gửi OTP lúc này");
+        }
     }
 
     @Post("send-otp")
