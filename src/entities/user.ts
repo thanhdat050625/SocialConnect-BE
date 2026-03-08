@@ -11,6 +11,7 @@ import { ReportEntity } from './report';
 import { MessageEntity } from './message';
 import { NotificationEntity } from './notification';
 import { MediaObjectEntity } from './media-object';
+import { Exclude } from 'class-transformer';
 
 @Entity('users')
 export class UserEntity {
@@ -27,6 +28,7 @@ export class UserEntity {
   email: string;
 
   @Column({ select: false })
+  @Exclude()
   passwordHash: string;
 
   @Column({ nullable: true })

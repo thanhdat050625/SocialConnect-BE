@@ -19,6 +19,14 @@ import { ConversationEntity } from './entities/conversation';
 import { MessageEntity } from './entities/message';
 import { MessageAttachmentEntity } from './entities/message-attachment';
 import { MediaObjectEntity } from './entities/media-object';
+import { authPlugins } from 'mysql2';
+import { DataSource } from 'typeorm';
+import { AuthController } from './controllers/authController';
+import { AuthService } from './services/authService';
+import { UserService } from './services/userService';
+import { UserRepository } from './repositories/userRepository';
+import { EmailService } from './services/emailService';
+import { OtpService } from './services/otpService';
 
 @Module({
   imports: [
@@ -54,7 +62,18 @@ import { MediaObjectEntity } from './entities/media-object';
       }),
     }),
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [AppController, AuthController],
+  providers: [
+    AppService,
+    AuthService,
+    UserService,
+    {
+      provide: UserRepository,
+      useFactory: (dataSource: DataSource) => new UserRepository(dataSource),
+      inject: [DataSource],
+    },
+    EmailService,
+    OtpService,
+  ],
 })
 export class AppModule {}
