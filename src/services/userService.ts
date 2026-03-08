@@ -32,6 +32,10 @@ export class UserService {
     return savedUser;
   }
 
+  async getUserForLogin(identifier: string) {
+    return this.userRepo.findForLogin(identifier);
+  }
+
   async getUserById(id: string) {
     const user = await this.userRepo.findById(id);
     if (!user) throw new NotFoundException('User not found');

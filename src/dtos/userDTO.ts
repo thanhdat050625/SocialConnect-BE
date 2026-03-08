@@ -1,6 +1,16 @@
 import { IsString, IsOptional, IsUrl, IsEmail, MinLength, IsNotEmpty } from 'class-validator';
 import { UserEntity } from '../entities/user';
 
+export class LoginDto {
+	@IsString()
+	@IsNotEmpty({ message: 'Tên đăng nhập hoặc email không được để trống' })
+	usernameOrEmail: string;
+
+	@IsString()
+	@IsNotEmpty({ message: 'Mật khẩu không được để trống' })
+	password: string;
+}
+
 export class CreateUserDto {
 
     @IsEmail({}, { message: 'Email không đúng định dạng' })

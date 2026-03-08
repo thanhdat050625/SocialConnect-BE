@@ -1,11 +1,54 @@
 import { UserService } from './userService';
 import { CreateUserDto } from '../dtos/userDTO';
-import { Injectable, UseInterceptors, ClassSerializerInterceptor } from '@nestjs/common';
+import { Injectable, UseInterceptors, ClassSerializerInterceptor, UnauthorizedException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { JwtService } from '@nestjs/jwt';
+import { TokenBlacklistEntity } from 'src/entities/token-black-list';
+import { LoginDto } from '../dtos/userDTO';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 @UseInterceptors(ClassSerializerInterceptor)
 export class AuthService {
-    constructor (private readonly userService: UserService) {}
+    constructor (private readonly userService: UserService,
+        private readonly jwtService: JwtService,
+        private readonly dataSource: DataSource,
+    ) {}
+
+    async login(payload: LoginDto) {
+        const user = await this.userService.getUserForLogin(payload.usernameOrEmail);
+        
+        if (!user) {
+            throw new UnauthorizedException('Tài khoản không tồn tại');
+        }
+
+        const isPasswordValid = await bcrypt.compare(payload.password, user.passwordHash);
+        if (!isPasswordValid) {
+            throw new UnauthorizedException('Sai mật khẩu');
+        }
+
+        const payloadJwt = { sub: user.id, username: user.username, role: user.role };
+        const accessToken = await this.jwtService.signAsync(payloadJwt);
+
+        return {
+            message: 'Đăng nhập thành công',
+            accessToken,
+            user: { 
+                id: user.id, 
+                username: user.username, 
+                email: user.email, 
+                role: user.role 
+            }
+        };
+    }
+
+    async logout(token: string) {
+        const blacklistRepo = this.dataSource.getRepository(TokenBlacklistEntity);
+        const blacklistedToken = blacklistRepo.create({ token });
+        await blacklistRepo.save(blacklistedToken);
+        
+        return { message: 'Đăng xuất thành công' };
+    }
 
     async register(payload: CreateUserDto) {
         const newUser = await this.userService.createUser(payload);
@@ -13,5 +56,9 @@ export class AuthService {
         const { passwordHash, ...userWithoutPassword } = newUser;
 
         return userWithoutPassword;
+    }
+
+    async getMe(userId: string) {
+        return this.userService.getUserById(userId);
     }
 }

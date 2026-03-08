@@ -11,6 +11,14 @@ export class UserRepository {
     return this.dataSource.getRepository(UserEntity);
   }
 
+  async findForLogin(identifier: string) {
+    return this.repo.createQueryBuilder('user')
+      .where('user.username = :identifier', { identifier })
+      .orWhere('user.email = :identifier', { identifier })
+      .addSelect('user.passwordHash')
+      .getOne();
+  }
+
   async findById(id: string) {
     return this.repo.findOne({ where: { id } });
   }

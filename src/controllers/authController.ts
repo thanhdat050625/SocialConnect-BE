@@ -1,11 +1,10 @@
-import { Post , Controller, Body, Injectable, ConflictException } from '@nestjs/common';
+import { Get, Post , Controller, Body, ConflictException, UseGuards, Headers, Req } from '@nestjs/common';
 import { AuthService } from '../services/authService';
-import { CreateUserDto } from 'src/dtos/userDTO';
-import { EmailService } from '../services/emailService';
+import { CreateUserDto, LoginDto } from 'src/dtos/userDTO';
 import { OtpService } from '../services/otpService';
 import { BadRequestException } from '@nestjs/common/exceptions';
 import NodeCache from 'node-cache';
-
+import { JwtAuthGuard } from 'src/config/guard';
 
 const pendingUserCache = new NodeCache({ stdTTL: 300 });
 
@@ -14,6 +13,22 @@ export class AuthController {
 
     constructor (private readonly authService: AuthService,  
         private readonly otpService: OtpService) {}
+    
+    @Post("login")
+    async login(@Body() payload: LoginDto) {
+        return this.authService.login(payload);
+    }
+
+    @UseGuards(JwtAuthGuard)
+    @Post("logout")
+    async logout(@Headers('authorization') authHeader: string) {
+        const token = authHeader?.split(' ')[1];
+        
+        if (!token) {
+            throw new BadRequestException("Token không tồn tại");
+        }
+        return this.authService.logout(token);
+    }
     
     @Post("register")
     async register(@Body() payload: CreateUserDto) {
@@ -71,4 +86,10 @@ export class AuthController {
         };
     }
 
+    @UseGuards(JwtAuthGuard)
+    @Get("me")
+    async getMe(@Req() req: any) {
+        const userId = req.user.sub;
+        return this.authService.getMe(userId);
+    }
 }
