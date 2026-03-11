@@ -22,6 +22,9 @@ import { TokenBlacklistEntity } from './core/entities/token-black-list';
 import { AuthModule } from './module/auth/auth.module';
 import { UsersModule } from './module/users/users.module';
 import { EmailModule } from './module/email/email.module';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { CustomThrottlerGuard } from './core/security/throttler/custom-throttler.guard';
 
 @Module({
   imports: [
@@ -29,6 +32,12 @@ import { EmailModule } from './module/email/email.module';
     AuthModule,
     UsersModule,
     EmailModule,
+    ThrottlerModule.forRoot([
+      {
+        ttl: 1000,
+        limit: 3,
+      },
+    ]),
 
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -63,6 +72,11 @@ import { EmailModule } from './module/email/email.module';
     }),
   ],
   controllers: [],
-  providers: [],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: CustomThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}
