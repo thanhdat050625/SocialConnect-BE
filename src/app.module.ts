@@ -18,18 +18,17 @@ import { MessageEntity } from './core/entities/message';
 import { MessageAttachmentEntity } from './core/entities/message-attachment';
 import { MediaObjectEntity } from './core/entities/media-object';
 import { DataSource } from 'typeorm';
-import { AuthController } from './module/auth/auth.controller';
-import { AuthService } from './module/auth/auth.service';
-import { UserService } from './module/users/users.service';
-import { UserRepository } from './module/users/userRepository';
-import { EmailService } from './module/email/email.service';
-import { OtpService } from './module/auth/otp.service';
-import { JwtModule } from '@nestjs/jwt/dist/jwt.module';
 import { TokenBlacklistEntity } from './core/entities/token-black-list';
+import { AuthModule } from './module/auth/auth.module';
+import { UsersModule } from './module/users/users.module';
+import { EmailModule } from './module/email/email.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    AuthModule,
+    UsersModule,
+    EmailModule,
 
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -62,29 +61,8 @@ import { TokenBlacklistEntity } from './core/entities/token-black-list';
         synchronize: true, // Tự động tạo bảng dựa trên code (Chỉ dùng khi dev)
       }),
     }),
-
-    JwtModule.registerAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
-        signOptions: { 
-          expiresIn: (configService.get<string>('JWT_EXPIRES_IN')) as any 
-        },
-      }),
-    }),
   ],
-  controllers: [AuthController],
-  providers: [
-    AuthService,
-    UserService,
-    {
-      provide: UserRepository,
-      useFactory: (dataSource: DataSource) => new UserRepository(dataSource),
-      inject: [DataSource],
-    },
-    EmailService,
-    OtpService,
-  ],
+  controllers: [],
+  providers: [],
 })
 export class AppModule {}
