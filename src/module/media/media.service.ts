@@ -8,10 +8,10 @@ import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
 import { ENV_VARS } from '../../constants/env.constants';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MediaObject } from '../../core/entities/media.entity';
+import { MediaObjectEntity } from '../../core/entities/media-object';
 import { Repository } from 'typeorm';
 import { MediaRequestDto } from '../../core/dtos/media.dto';
-import { EMediaType } from '../../core/entities/enum';
+// import { EMediaType } from '../../core/entities/enum'; // MediaObjectEntity uses string for resourceType
 import { ApiResponse } from '../../core/dtos/ApiResponse.dto';
 import { CustomException } from '../../core/exceptions/custom.exception';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -22,8 +22,8 @@ export class MediaService {
 
   constructor(
     private configService: ConfigService,
-    @InjectRepository(MediaObject)
-    private mediaRepository: Repository<MediaObject>,
+    @InjectRepository(MediaObjectEntity)
+    private mediaRepository: Repository<MediaObjectEntity>,
   ) {
     cloudinary.config({
       cloud_name: this.configService.get<string>(ENV_VARS.CLOUDINARY_CLOUD_NAME) as string,
@@ -59,17 +59,13 @@ export class MediaService {
   async saveMedia(dto: MediaRequestDto): Promise<ApiResponse<any>> {
     try {
       // format resource type
-      let finalResourceType: EMediaType;
+      let finalResourceType: string;
       if (dto.resource_type === 'image') {
-        finalResourceType = EMediaType.IMAGE;
+        finalResourceType = 'image';
       } else if (dto.resource_type === 'video') {
-        if (dto.is_audio) {
-          finalResourceType = EMediaType.AUDIO;
-        } else {
-          finalResourceType = EMediaType.VIDEO;
-        }
+        finalResourceType = dto.is_audio ? 'audio' : 'video';
       } else {
-        finalResourceType = EMediaType.IMAGE;
+        finalResourceType = 'image';
       }
 
       const newMedia = this.mediaRepository.create({
@@ -81,16 +77,18 @@ export class MediaService {
         height: dto.height || 0,
         bytes: dto.bytes || 0,
         duration: dto.duration || undefined,
+        isAudio: dto.is_audio || false,
       });
       await this.mediaRepository.save(newMedia);
 
-      // Remove tags 'tmp'
-      await cloudinary.uploader.remove_tag('tmp', [dto.public_id], {
-        resource_type: dto.resource_type, 
-      });
+      // Remove tags 'tmp' - fire and forget, không block response
+      cloudinary.uploader.remove_tag('tmp', [dto.public_id], {
+        resource_type: dto.resource_type,
+      }).catch((err) => this.logger.warn(`Không thể xóa tag tmp cho ${dto.public_id}: ${err?.message}`));
 
       return new ApiResponse(true, 'Lưu thông tin media thành công', newMedia);
     } catch (error) {
+      this.logger.error('SAVE_MEDIA_FAILED', error);
       throw new CustomException(
         HttpStatus.INTERNAL_SERVER_ERROR,
         'SAVE_MEDIA_FAILED',

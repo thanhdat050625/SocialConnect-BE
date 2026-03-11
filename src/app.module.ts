@@ -18,13 +18,15 @@ import { MessageEntity } from './core/entities/message';
 import { MessageAttachmentEntity } from './core/entities/message-attachment';
 import { MediaObjectEntity } from './core/entities/media-object';
 import { DataSource } from 'typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AuthController } from './module/auth/auth.controller';
 import { AuthService } from './module/auth/auth.service';
 import { UserService } from './module/users/users.service';
 import { UserRepository } from './module/users/userRepository';
 import { EmailService } from './module/email/email.service';
 import { OtpService } from './module/auth/otp.service';
-import { JwtModule } from '@nestjs/jwt/dist/jwt.module';
+import { JwtModule } from '@nestjs/jwt';
+import { MediaModule } from './module/media/media.module';
 import { TokenBlacklistEntity } from './core/entities/token-black-list';
 
 @Module({
@@ -63,7 +65,10 @@ import { TokenBlacklistEntity } from './core/entities/token-black-list';
       }),
     }),
 
+    MediaModule,
+    ScheduleModule.forRoot(),
     JwtModule.registerAsync({
+      global: true,
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({

@@ -3,10 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Module } from '@nestjs/common';
 import { MediaService } from './media.service';
 import { MediaController } from './media.controller';
-import { MediaObject } from '../../core/entities/media.entity';
+import { MediaObjectEntity } from '../../core/entities/media-object';
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MediaObject]),
+    TypeOrmModule.forFeature([MediaObjectEntity]),
   ],
   providers: [MediaService],
   controllers: [MediaController],
