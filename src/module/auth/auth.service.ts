@@ -1,10 +1,10 @@
-import { UserService } from './userService';
-import { CreateUserDto } from '../dtos/userDTO';
+import { UserService } from '../users/users.service';
+import { CreateUserDto } from 'src/core/dtos/userDTO';
 import { Injectable, UseInterceptors, ClassSerializerInterceptor, UnauthorizedException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
-import { TokenBlacklistEntity } from 'src/entities/token-black-list';
-import { LoginDto } from '../dtos/userDTO';
+import { TokenBlacklistEntity } from 'src/core/entities/token-black-list';
+import { LoginDto } from 'src/core/dtos/userDTO';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()

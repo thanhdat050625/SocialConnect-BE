@@ -8,9 +8,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
-import { TokenBlacklistEntity } from '../entities/token-black-list';
+import { TokenBlacklistEntity } from 'src/core/entities/token-black-list';
 import { ROLES_KEY } from './decorator';
-import { EUserRole } from '../entities/enum';
+import { EUserRole } from 'src/core/entities/enum';
 
 // Guard xác thực JWT tự custom (Không dùng passport)
 @Injectable()

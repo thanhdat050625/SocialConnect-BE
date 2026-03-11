@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomInt } from 'crypto';
-import { EmailService } from './emailService';
+import { EmailService } from '../email/email.service';
 import NodeCache from 'node-cache';
 @Injectable()
 export class OtpService {

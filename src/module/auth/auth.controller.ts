@@ -1,10 +1,10 @@
 import { Get, Post , Controller, Body, ConflictException, UseGuards, Headers, Req } from '@nestjs/common';
-import { AuthService } from '../services/authService';
-import { CreateUserDto, LoginDto } from 'src/dtos/userDTO';
-import { OtpService } from '../services/otpService';
+import { AuthService } from './auth.service';
+import { CreateUserDto, LoginDto } from 'src/core/dtos/userDTO';
+import { OtpService } from './otp.service';
 import { BadRequestException } from '@nestjs/common/exceptions';
 import NodeCache from 'node-cache';
-import { JwtAuthGuard } from 'src/config/guard';
+import { JwtAuthGuard } from 'src/core/security/jwt/guard';
 
 const pendingUserCache = new NodeCache({ stdTTL: 300 });
 
