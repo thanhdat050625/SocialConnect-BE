@@ -27,6 +27,7 @@ import { EmailService } from './module/email/email.service';
 import { OtpService } from './module/auth/otp.service';
 import { JwtModule } from '@nestjs/jwt';
 import { MediaModule } from './module/media/media.module';
+import { PostModule } from './module/post/post.module';
 import { TokenBlacklistEntity } from './core/entities/token-black-list';
 
 @Module({
@@ -61,11 +62,12 @@ import { TokenBlacklistEntity } from './core/entities/token-black-list';
           MediaObjectEntity,
           TokenBlacklistEntity,
         ],
-        synchronize: true, // Tự động tạo bảng dựa trên code (Chỉ dùng khi dev)
+        synchronize: true,
       }),
     }),
 
     MediaModule,
+    PostModule,
     ScheduleModule.forRoot(),
     JwtModule.registerAsync({
       global: true,

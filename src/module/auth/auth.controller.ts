@@ -1,6 +1,6 @@
 import { Get, Post , Controller, Body, ConflictException, UseGuards, Headers, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { CreateUserDto, LoginDto } from 'src/core/dtos/userDTO';
+import { CreateUserDto, LoginDto } from 'src/core/dtos/user.dto';
 import { OtpService } from './otp.service';
 import { BadRequestException } from '@nestjs/common/exceptions';
 import NodeCache from 'node-cache';

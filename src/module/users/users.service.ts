@@ -2,7 +2,7 @@ import { Injectable, ConflictException, NotFoundException } from '@nestjs/common
 import { UserRepository } from './userRepository';
 import { UserEntity } from 'src/core/entities/user';
 import * as bcrypt from 'bcrypt';
-import { CreateUserDto } from 'src/core/dtos/userDTO';
+import { CreateUserDto } from 'src/core/dtos/user.dto';
 
 @Injectable()
 export class UserService {

@@ -10,5 +10,6 @@ import { MediaObjectEntity } from '../../core/entities/media-object';
   ],
   providers: [MediaService],
   controllers: [MediaController],
+  exports: [MediaService],
 })
 export class MediaModule {}

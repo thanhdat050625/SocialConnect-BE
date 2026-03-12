@@ -1,8 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable prettier/prettier */
+
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
@@ -11,7 +7,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MediaObjectEntity } from '../../core/entities/media-object';
 import { Repository } from 'typeorm';
 import { MediaRequestDto } from '../../core/dtos/media.dto';
-// import { EMediaType } from '../../core/entities/enum'; // MediaObjectEntity uses string for resourceType
 import { ApiResponse } from '../../core/dtos/ApiResponse.dto';
 import { CustomException } from '../../core/exceptions/custom.exception';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -84,7 +79,7 @@ export class MediaService {
       // Remove tags 'tmp' - fire and forget, không block response
       cloudinary.uploader.remove_tag('tmp', [dto.public_id], {
         resource_type: dto.resource_type,
-      }).catch((err) => this.logger.warn(`Không thể xóa tag tmp cho ${dto.public_id}: ${err?.message}`));
+      }).catch((err) => this.logger.warn(`Không thể xóa tag tmp cho ${dto.public_id}: ${err?.error?.message ?? JSON.stringify(err)}`));
 
       return new ApiResponse(true, 'Lưu thông tin media thành công', newMedia);
     } catch (error) {
