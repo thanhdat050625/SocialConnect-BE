@@ -1,4 +1,5 @@
 export const ENV_VARS = {
+  PORT: 'PORT',
   NODE_ENV: 'NODE_ENV',
   DB_HOST: 'DB_HOST',
   DB_PORT: 'DB_PORT',

@@ -7,6 +7,7 @@ import { OtpService } from './otp.service';
 import { UsersModule } from '../users/users.module';
 import { EmailModule } from '../email/email.module';
 import { ENV_VARS } from '../../constants/env.constants';
+import { StringValue } from 'ms';
 
 @Module({
   imports: [
@@ -20,7 +21,7 @@ import { ENV_VARS } from '../../constants/env.constants';
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>(ENV_VARS.JWT_SECRET),
         signOptions: { 
-          expiresIn: (configService.get<string>(ENV_VARS.JWT_EXPIRES_IN)) as any 
+          expiresIn: (configService.get<string>(ENV_VARS.JWT_EXPIRES_IN) ?? '3600s') as StringValue,
         },
       }),
     }),

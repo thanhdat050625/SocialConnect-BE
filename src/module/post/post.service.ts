@@ -2,11 +2,11 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { ApiResponse } from '../../core/dto/api-response.dto';
-import { CreatePostDto, PostResponseDto } from './dto/post.dto';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
 import { PostEntity } from '../../core/entities/post.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
+import { CreatePostDto, PostResponseDto } from './dto/post.dto';
 
 @Injectable()
 export class PostService {
@@ -29,10 +29,9 @@ export class PostService {
         visibility: dto.visibility,
         author: { id: dto.userId },
       });
-
       const savedPost = await this.postRepository.save(newPost);
 
-      if (dto.mediaPublicIds && dto.mediaPublicIds.length > 0) {
+      if (dto.mediaPublicIds?.length) {
         const mediaObjects = await this.mediaObjectRepository.findBy({
           publicId: In(dto.mediaPublicIds),
         });
@@ -50,35 +49,13 @@ export class PostService {
         where: { id: savedPost.id },
         relations: ['author', 'attachments', 'attachments.media'],
       });
-
       if (!fullPost) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found after creation');
       }
 
-      const firstMedia = fullPost.attachments?.[0]?.media;
-      const response: PostResponseDto = {
-        id: fullPost.id,
-        userId: fullPost.author.id,
-        displayName: fullPost.author.displayName,
-        userAvatar: fullPost.author.avatarUrl ?? '',
-        content: fullPost.content,
-        type: fullPost.type,
-        kind: firstMedia?.resourceType ?? 'TEXT',
-        createdAt: fullPost.createdAt.toISOString(),
-        likeCount: fullPost.likeCount,
-        commentCount: fullPost.commentCount,
-        shareCount: fullPost.shareCount,
-        cdnUrl: firstMedia?.secureUrl ?? '',
-      };
-
-      return new ApiResponse(true, 'Post created successfully', response);
+      return new ApiResponse(true, 'Post created successfully', this.toPostResponse(fullPost));
     } catch (error) {
-      this.logger.error('CREATE_POST_FAILED', error);
-      throw new CustomException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'CREATE_POST_FAILED',
-        'Failed to create post',
-      );
+      this.rethrowOrWrap(error, 'CREATE_POST_FAILED', 'Failed to create post');
     }
   }
 
@@ -88,33 +65,13 @@ export class PostService {
         where: { id: postId },
         relations: ['author', 'attachments', 'attachments.media'],
       });
-
       if (!post) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
 
-      const firstMedia = post.attachments?.[0]?.media;
-      return {
-        id: post.id,
-        userId: post.author.id,
-        displayName: post.author.displayName,
-        userAvatar: post.author.avatarUrl ?? '',
-        content: post.content,
-        type: post.type,
-        kind: firstMedia?.resourceType ?? 'TEXT',
-        createdAt: post.createdAt.toISOString(),
-        likeCount: post.likeCount,
-        commentCount: post.commentCount,
-        shareCount: post.shareCount,
-        cdnUrl: firstMedia?.secureUrl ?? '',
-      };
+      return this.toPostResponse(post);
     } catch (error) {
-      this.logger.error('GET_POST_FAILED', error);
-      throw new CustomException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'GET_POST_FAILED',
-        'Failed to retrieve post',
-      );
+      this.rethrowOrWrap(error, 'GET_POST_FAILED', 'Failed to retrieve post');
     }
   }
 
@@ -124,31 +81,37 @@ export class PostService {
         where: { author: { id: userId } },
         relations: ['author', 'attachments', 'attachments.media'],
       });
-
-      return posts.map(post => {
-        const firstMedia = post.attachments?.[0]?.media;
-        return {
-          id: post.id,
-          userId: post.author.id,
-          displayName: post.author.displayName,
-          userAvatar: post.author.avatarUrl ?? '',
-          content: post.content,
-          type: post.type,
-          kind: firstMedia?.resourceType ?? 'TEXT',
-          createdAt: post.createdAt.toISOString(),
-          likeCount: post.likeCount,
-          commentCount: post.commentCount,
-          shareCount: post.shareCount,
-          cdnUrl: firstMedia?.secureUrl ?? '',
-        };
-      });
+      return posts.map(post => this.toPostResponse(post));
     } catch (error) {
-      this.logger.error('GET_POSTS_BY_USER_ID_FAILED', error);
-      throw new CustomException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'GET_POSTS_BY_USER_ID_FAILED',
-        'Failed to retrieve posts',
-      );
+      this.rethrowOrWrap(error, 'GET_POSTS_BY_USER_ID_FAILED', 'Failed to retrieve posts');
     }
+  }
+
+  private toPostResponse(post: PostEntity): PostResponseDto {
+    const firstMedia = post.attachments?.[0]?.media;
+    return {
+      id: post.id,
+      userId: post.author.id,
+      displayName: post.author.displayName,
+      userAvatar: post.author.avatarUrl ?? '',
+      content: post.content,
+      type: post.type,
+      kind: firstMedia?.resourceType ?? 'TEXT',
+      createdAt: post.createdAt.toISOString(),
+      likeCount: post.likeCount,
+      commentCount: post.commentCount,
+      shareCount: post.shareCount,
+      cdnUrl: firstMedia?.secureUrl ?? '',
+    };
+  }
+
+  private rethrowOrWrap(error: unknown, code: string, message: string): never {
+    if (error instanceof CustomException) {
+      throw error;
+    }
+
+    const stack = error instanceof Error ? error.stack : String(error);
+    this.logger.error(code, stack);
+    throw new CustomException(HttpStatus.INTERNAL_SERVER_ERROR, code, message);
   }
 }

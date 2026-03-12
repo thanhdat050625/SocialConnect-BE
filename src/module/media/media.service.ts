@@ -6,9 +6,9 @@ import { v2 as cloudinary } from 'cloudinary';
 import { Repository } from 'typeorm';
 import { ENV_VARS } from '../../constants/env.constants';
 import { ApiResponse } from '../../core/dto/api-response.dto';
-import { MediaRequestDto } from './dto/media.dto';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
+import { MediaRequestDto } from './dto/media.dto';
 
 @Injectable()
 export class MediaService {
@@ -30,15 +30,10 @@ export class MediaService {
     const timestamp = Math.round(Date.now() / 1000);
     const folderName = this.configService.get<string>(ENV_VARS.CLOUDINARY_FOLDER) as string;
     const tags = 'tmp';
-
-    const paramsToSign = {
-      timestamp,
-      folder: folderName,
-      tags,
-    };
-
-    const apiSecret = this.configService.get<string>(ENV_VARS.CLOUDINARY_API_SECRET) as string;
-    const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+    const signature = cloudinary.utils.api_sign_request(
+      { timestamp, folder: folderName, tags },
+      this.configService.get<string>(ENV_VARS.CLOUDINARY_API_SECRET) as string,
+    );
 
     return {
       signature,
@@ -50,16 +45,10 @@ export class MediaService {
     };
   }
 
-  async saveMedia(dto: MediaRequestDto): Promise<ApiResponse<any>> {
+  async saveMedia(dto: MediaRequestDto): Promise<ApiResponse<MediaObjectEntity>> {
     try {
-      let finalResourceType: string;
-      if (dto.resource_type === 'image') {
-        finalResourceType = 'image';
-      } else if (dto.resource_type === 'video') {
-        finalResourceType = dto.is_audio ? 'audio' : 'video';
-      } else {
-        finalResourceType = 'image';
-      }
+      const finalResourceType =
+        dto.resource_type === 'image' ? 'image' : dto.resource_type === 'video' ? (dto.is_audio ? 'audio' : 'video') : 'image';
 
       const newMedia = this.mediaRepository.create({
         publicId: dto.public_id,
@@ -76,20 +65,22 @@ export class MediaService {
 
       cloudinary.uploader
         .remove_tag('tmp', [dto.public_id], { resource_type: dto.resource_type })
-        .catch(err => this.logger.warn(`Cannot remove tmp tag for ${dto.public_id}: ${err?.error?.message ?? JSON.stringify(err)}`));
+        .catch(err => {
+          const detail = err instanceof Error ? err.message : JSON.stringify(err);
+          this.logger.warn(`Cannot remove tmp tag for ${dto.public_id}: ${detail}`);
+        });
 
-      return new ApiResponse(true, 'Luu thong tin media thanh cong', newMedia);
+      return new ApiResponse(true, 'Media metadata saved', newMedia);
     } catch (error) {
-      this.logger.error('SAVE_MEDIA_FAILED', error);
-      throw new CustomException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'SAVE_MEDIA_FAILED',
-        'Da xay ra loi khi luu thong tin media',
-      );
+      this.rethrowOrWrap(error, 'SAVE_MEDIA_FAILED', 'Failed to save media metadata');
     }
   }
 
-  async cleanupTemporaryMedia(): Promise<any> {
+  async cleanupTemporaryMedia(): Promise<{
+    images: Record<string, string>;
+    videos: Record<string, string>;
+    raws: Record<string, string>;
+  }> {
     try {
       const [imageResult, videoResult, rawResult] = await Promise.all([
         cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'image' }),
@@ -103,18 +94,23 @@ export class MediaService {
         raws: rawResult.deleted,
       };
     } catch (error) {
-      this.logger.error('CLEANUP_FAILED', error);
-      throw new CustomException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'CLEANUP_FAILED',
-        'Da xay ra loi khi xoa file tam tren Cloudinary',
-      );
+      this.rethrowOrWrap(error, 'CLEANUP_FAILED', 'Failed to cleanup temporary media');
     }
   }
 
   @Cron(CronExpression.EVERY_3_HOURS)
   async handleCronCleanup() {
-    this.logger.log('[CRON JOB] Auto cleanup tmp Cloudinary resources');
+    this.logger.log('[CRON] Triggering cleanup for temporary Cloudinary assets');
     await this.cleanupTemporaryMedia();
+  }
+
+  private rethrowOrWrap(error: unknown, code: string, message: string): never {
+    if (error instanceof CustomException) {
+      throw error;
+    }
+
+    const stack = error instanceof Error ? error.stack : String(error);
+    this.logger.error(code, stack);
+    throw new CustomException(HttpStatus.INTERNAL_SERVER_ERROR, code, message);
   }
 }

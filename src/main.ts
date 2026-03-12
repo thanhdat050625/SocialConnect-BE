@@ -2,11 +2,17 @@ import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { ENV_VARS } from './constants/env.constants';
+import { HttpExceptionFilter } from './core/common/filters/http-exception.filter';
+import { LoggingInterceptor } from './core/common/interceptors/logging.interceptor';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
+  app.enableCors();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  await app.listen(3000);
+  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalInterceptors(new LoggingInterceptor());
+  await app.listen(Number(process.env[ENV_VARS.PORT] ?? 3000));
 }
 bootstrap();

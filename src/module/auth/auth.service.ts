@@ -6,6 +6,7 @@ import { JwtService } from '@nestjs/jwt';
 import { TokenBlacklistEntity } from '../../core/entities/token-black-list.entity';
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
+import { JwtPayload } from 'jsonwebtoken';
 
 @Injectable()
 @UseInterceptors(ClassSerializerInterceptor)
@@ -31,8 +32,11 @@ export class AuthService {
         const accessToken = await this.jwtService.signAsync(payloadJwt);
         
         // Decode to get exp
-        const decoded = this.jwtService.decode(accessToken) as any;
-        const expiresIn = decoded?.exp ? decoded.exp - Math.floor(Date.now() / 1000) : 3600;
+        const decoded = this.jwtService.decode(accessToken) as JwtPayload | null;
+        const expiresIn =
+          typeof decoded?.exp === 'number'
+            ? decoded.exp - Math.floor(Date.now() / 1000)
+            : 3600;
 
         return {
             accessToken: accessToken,
