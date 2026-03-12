@@ -8,9 +8,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
-import { TokenBlacklistEntity } from '../../entities/token-black-list';
+import { TokenBlacklistEntity } from '../../entities/token-black-list.entity';
 import { ROLES_KEY } from './roles.decorator';
-import { EUserRole } from '../../entities/enum';
+import { EUserRole } from '../../entities/enum.entity';
 import { ENV_VARS } from '../../../constants/env.constants';
 
 @Injectable()

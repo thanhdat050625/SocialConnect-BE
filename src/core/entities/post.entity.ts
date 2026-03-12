@@ -1,10 +1,10 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany } from 'typeorm';
-import { UserEntity } from './user';
-import { PostLikeEntity } from './post-like';
-import { PostSaveEntity } from './post-save';
-import { PostCommentEntity } from './post-comment';
-import { PostAttachmentEntity } from './post-attachment';
-import { EPostType, EPostVisibility } from './enum';
+import { UserEntity } from './user.entity';
+import { PostLikeEntity } from './post-like.entity';
+import { PostSaveEntity } from './post-save.entity';
+import { PostCommentEntity } from './post-comment.entity';
+import { PostAttachmentEntity } from './post-attachment.entity';
+import { EPostType, EPostVisibility } from './enum.entity';
 
 @Entity('posts')
 export class PostEntity {

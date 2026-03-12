@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
-import { UserEntity } from './user';
-import { EReportTarget, EReportStatus } from './enum';
+import { UserEntity } from './user.entity';
+import { EReportTarget, EReportStatus } from './enum.entity';
 
 @Entity('reports')
 export class ReportEntity {

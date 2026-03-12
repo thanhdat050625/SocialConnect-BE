@@ -1,28 +1,31 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { BlockEntity } from './core/entities/block';
-import { ConversationEntity } from './core/entities/conversation';
-import { FriendEntity } from './core/entities/friend';
-import { MediaObjectEntity } from './core/entities/media-object';
-import { MessageAttachmentEntity } from './core/entities/message-attachment';
-import { MessageEntity } from './core/entities/message';
-import { NotificationEntity } from './core/entities/notification';
-import { PostAttachmentEntity } from './core/entities/post-attachment';
-import { PostCommentEntity } from './core/entities/post-comment';
-import { PostLikeEntity } from './core/entities/post-like';
-import { PostSaveEntity } from './core/entities/post-save';
-import { PostEntity } from './core/entities/post';
-import { ReportEntity } from './core/entities/report';
-import { TokenBlacklistEntity } from './core/entities/token-black-list';
-import { UserLocationEntity } from './core/entities/user-location';
-import { UserEntity } from './core/entities/user';
+import { BlockEntity } from './core/entities/block.entity';
+import { ConversationEntity } from './core/entities/conversation.entity';
+import { FriendEntity } from './core/entities/friend.entity';
+import { MediaObjectEntity } from './core/entities/media-object.entity';
+import { MessageAttachmentEntity } from './core/entities/message-attachment.entity';
+import { MessageEntity } from './core/entities/message.entity';
+import { NotificationEntity } from './core/entities/notification.entity';
+import { PostAttachmentEntity } from './core/entities/post-attachment.entity';
+import { PostCommentEntity } from './core/entities/post-comment.entity';
+import { PostLikeEntity } from './core/entities/post-like.entity';
+import { PostSaveEntity } from './core/entities/post-save.entity';
+import { PostEntity } from './core/entities/post.entity';
+import { ReportEntity } from './core/entities/report.entity';
+import { TokenBlacklistEntity } from './core/entities/token-black-list.entity';
+import { UserLocationEntity } from './core/entities/user-location.entity';
+import { UserEntity } from './core/entities/user.entity';
 import { CustomThrottlerGuard } from './core/security/throttler/custom-throttler.guard';
 import { ENV_VARS } from './constants/env.constants';
 import { AuthModule } from './module/auth/auth.module';
 import { EmailModule } from './module/email/email.module';
+import { MediaModule } from './module/media/media.module';
+import { PostModule } from './module/post/post.module';
 import { UsersModule } from './module/users/users.module';
 
 @Module({
@@ -31,6 +34,9 @@ import { UsersModule } from './module/users/users.module';
     AuthModule,
     UsersModule,
     EmailModule,
+    MediaModule,
+    PostModule,
+    ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
       {
         ttl: 1000,

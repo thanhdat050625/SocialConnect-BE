@@ -13,6 +13,7 @@ import { ENV_VARS } from '../../constants/env.constants';
     UsersModule,
     EmailModule,
     JwtModule.registerAsync({
+      global: true,
 
       imports: [ConfigModule],
       inject: [ConfigService],

@@ -1,17 +1,11 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserService } from './users.service';
-import { UsersRepository } from './users.repository';
-import { DataSource } from 'typeorm';
+import { UserEntity } from '../../core/entities/user.entity';
 
 @Module({
-  providers: [
-    UserService,
-    {
-      provide: UsersRepository,
-      useFactory: (dataSource: DataSource) => new UsersRepository(dataSource),
-      inject: [DataSource],
-    },
-  ],
-  exports: [UserService, UsersRepository],
+  imports: [TypeOrmModule.forFeature([UserEntity])],
+  providers: [UserService],
+  exports: [UserService],
 })
 export class UsersModule {}

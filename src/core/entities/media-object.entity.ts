@@ -1,5 +1,5 @@
 import { Entity, PrimaryColumn, Column, ManyToOne } from 'typeorm';
-import { UserEntity } from './user';
+import { UserEntity } from './user.entity';
 
 @Entity('media_objects')
 export class MediaObjectEntity {

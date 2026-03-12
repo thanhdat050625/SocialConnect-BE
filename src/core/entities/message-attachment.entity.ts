@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
-import { MessageEntity } from './message';
-import { MediaObjectEntity } from './media-object';
+import { MessageEntity } from './message.entity';
+import { MediaObjectEntity } from './media-object.entity';
 
 @Entity('message_attachments')
 export class MessageAttachmentEntity {

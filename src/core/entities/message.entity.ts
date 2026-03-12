@@ -1,8 +1,8 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany } from 'typeorm';
-import { UserEntity } from './user';
-import { ConversationEntity } from './conversation';
-import { MessageAttachmentEntity } from './message-attachment';
-import { EMessageType } from './enum';
+import { UserEntity } from './user.entity';
+import { ConversationEntity } from './conversation.entity';
+import { MessageAttachmentEntity } from './message-attachment.entity';
+import { EMessageType } from './enum.entity';
 
 @Entity('messages')
 export class MessageEntity {

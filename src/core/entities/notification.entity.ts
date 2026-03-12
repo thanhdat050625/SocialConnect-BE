@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
-import { UserEntity } from './user';
-import { ENotiType } from './enum';
+import { UserEntity } from './user.entity';
+import { ENotiType } from './enum.entity';
 
 @Entity('notifications')
 export class NotificationEntity {

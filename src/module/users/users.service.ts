@@ -1,19 +1,22 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
-import { UsersRepository } from './users.repository';
-import { UserEntity } from '../../core/entities/user';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { UserEntity } from '../../core/entities/user.entity';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepo: UsersRepository) {}
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+  ) {}
 
   async createUser(payload: CreateUserDto) {
     const [emailExists, usernameExists] = await Promise.all([
-      this.userRepo.findByEmail(payload.email),
-      this.userRepo.findByUsername(payload.username),
+      this.userRepository.findOne({ where: { email: payload.email } }),
+      this.userRepository.findOne({ where: { username: payload.username } }),
     ]);
-
 
     if (emailExists) throw new ConflictException('Email đã được sử dụng');
     if (usernameExists) throw new ConflictException('Username đã được sử dụng');
@@ -28,38 +31,45 @@ export class UserService {
         avatarUrl: payload.avatarUrl,
     };
 
-    const savedUser = await this.userRepo.createAndSave(newUserData);
-    return savedUser;
+    const entity = this.userRepository.create(newUserData);
+    return this.userRepository.save(entity);
   }
 
   async getUserForLogin(identifier: string) {
-    return this.userRepo.findForLogin(identifier);
+    return this.userRepository.createQueryBuilder('user')
+      .where('user.username = :identifier', { identifier })
+      .orWhere('user.email = :identifier', { identifier })
+      .addSelect('user.passwordHash')
+      .getOne();
   }
 
   async getUserById(id: string) {
-    const user = await this.userRepo.findById(id);
+    const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
 
   async getUserByEmail(email: string) {
-    return this.userRepo.findByEmail(email);
+    return this.userRepository.findOne({ where: { email } });
   }
 
   async updateUser(id: string, patch: Partial<UserEntity>) {
-    const user = await this.userRepo.findById(id);
+    const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
-    return this.userRepo.update(id, patch);
+    
+    await this.userRepository.update(id, patch);
+    return this.userRepository.findOne({ where: { id } });
   }
 
   async deleteUser(id: string) {
-    const user = await this.userRepo.findById(id);
+    const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
-    await this.userRepo.delete(id);
+    
+    await this.userRepository.delete(id);
     return { deleted: true };
   }
 
   async listUsers(limit = 20, offset = 0) {
-    return this.userRepo.list(limit, offset);
+    return this.userRepository.find({ take: limit, skip: offset });
   }
 }

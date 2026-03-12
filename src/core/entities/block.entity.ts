@@ -1,5 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
-import { UserEntity } from './user';
+import { UserEntity } from './user.entity';
 
 @Index(['blocker', 'blocked'], { unique: true })
 @Entity('blocks')

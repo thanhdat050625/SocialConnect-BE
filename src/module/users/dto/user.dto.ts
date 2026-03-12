@@ -1,4 +1,4 @@
-import { UserEntity } from '../../../core/entities/user';
+import { UserEntity } from '../../../core/entities/user.entity';
 
 export class UserDto {
   displayName: string;

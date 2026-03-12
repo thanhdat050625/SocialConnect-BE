@@ -1,5 +1,5 @@
 import { Entity, Column, PrimaryColumn, OneToOne, JoinColumn } from 'typeorm';
-import { UserEntity } from './user';
+import { UserEntity } from './user.entity';
 
 @Entity('user_locations')
 export class UserLocationEntity {
