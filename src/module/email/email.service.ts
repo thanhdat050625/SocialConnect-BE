@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
+import { ENV_VARS } from '../../constants/env.constants';
 
 @Injectable()
 export class EmailService {
@@ -7,12 +8,11 @@ export class EmailService {
   private transporter: nodemailer.Transporter;
 
   constructor() {
-    // Khởi tạo công cụ gửi mail kết nối với Gmail
     this.transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS, 
+        user: process.env[ENV_VARS.EMAIL_USER],
+        pass: process.env[ENV_VARS.EMAIL_PASS],
       },
     });
   }
@@ -20,7 +20,7 @@ export class EmailService {
   async sendOtp(toEmail: string, otp: string) {
     try {
       const mailOptions = {
-        from: `"Social Connect" <${process.env.EMAIL_USER}>`, // Tên người gửi
+        from: `"Social Connect" <${process.env[ENV_VARS.EMAIL_USER]}>`,
         to: toEmail,
         subject: 'Mã xác thực OTP của bạn',
         html: `
@@ -35,7 +35,6 @@ export class EmailService {
 
       await this.transporter.sendMail(mailOptions);
       this.logger.log(`OTP đã được gửi thành công tới ${toEmail}`);
-      
     } catch (error) {
       this.logger.error(`Lỗi khi gửi email tới ${toEmail}:`, error);
       throw new Error('Không thể gửi email OTP lúc này.');

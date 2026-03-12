@@ -1,12 +1,12 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
-import { UserRepository } from './userRepository';
-import { UserEntity } from 'src/core/entities/user';
+import { UsersRepository } from './users.repository';
+import { UserEntity } from '../../core/entities/user';
 import * as bcrypt from 'bcrypt';
-import { CreateUserDto } from 'src/core/dtos/userDTO';
+import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepo: UserRepository) {}
+  constructor(private readonly userRepo: UsersRepository) {}
 
   async createUser(payload: CreateUserDto) {
     const [emailExists, usernameExists] = await Promise.all([

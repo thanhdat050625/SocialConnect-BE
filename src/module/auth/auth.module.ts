@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 import { UsersModule } from '../users/users.module';
 import { EmailModule } from '../email/email.module';
+import { ENV_VARS } from '../../constants/env.constants';
 
 @Module({
   imports: [
@@ -16,9 +17,9 @@ import { EmailModule } from '../email/email.module';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
+        secret: configService.get<string>(ENV_VARS.JWT_SECRET),
         signOptions: { 
-          expiresIn: (configService.get<string>('JWT_EXPIRES_IN')) as any 
+          expiresIn: (configService.get<string>(ENV_VARS.JWT_EXPIRES_IN)) as any 
         },
       }),
     }),

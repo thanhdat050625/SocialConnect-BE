@@ -1,10 +1,10 @@
 import { UserService } from '../users/users.service';
-import { CreateUserDto } from 'src/core/dtos/userDTO';
+import { CreateUserDto } from '../users/dto/create-user.dto';
 import { Injectable, UseInterceptors, ClassSerializerInterceptor, UnauthorizedException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
-import { TokenBlacklistEntity } from 'src/core/entities/token-black-list';
-import { LoginDto } from 'src/core/dtos/userDTO';
+import { TokenBlacklistEntity } from '../../core/entities/token-black-list';
+import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -29,16 +29,15 @@ export class AuthService {
 
         const payloadJwt = { sub: user.id, username: user.username, role: user.role };
         const accessToken = await this.jwtService.signAsync(payloadJwt);
+        
+        // Decode to get exp
+        const decoded = this.jwtService.decode(accessToken) as any;
+        const expiresIn = decoded?.exp ? decoded.exp - Math.floor(Date.now() / 1000) : 3600;
 
         return {
-            message: 'Đăng nhập thành công',
-            accessToken,
-            user: { 
-                id: user.id, 
-                username: user.username, 
-                email: user.email, 
-                role: user.role 
-            }
+            accessToken: accessToken,
+            tokenType: 'Bearer',
+            expiresIn: expiresIn
         };
     }
 

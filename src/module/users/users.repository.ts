@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { UserEntity } from '../../core/entities/user';
 
 @Injectable()
-export class UserRepository {
+export class UsersRepository {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   private get repo() {

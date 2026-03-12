@@ -1,10 +1,11 @@
 import { Get, Post , Controller, Body, ConflictException, UseGuards, Headers, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { CreateUserDto, LoginDto } from 'src/core/dtos/userDTO';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import { OtpService } from './otp.service';
 import { BadRequestException } from '@nestjs/common/exceptions';
 import NodeCache from 'node-cache';
-import { JwtAuthGuard } from 'src/core/security/jwt/guard';
+import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 
 const pendingUserCache = new NodeCache({ stdTTL: 300 });
 
@@ -31,7 +32,7 @@ export class AuthController {
     }
     
     @Post("register")
-    async register(@Body() payload: CreateUserDto) {
+    async register(@Body() payload: RegisterDto) {
         pendingUserCache.set(`pending_${payload.email}`, payload);
 
         try {
@@ -59,7 +60,7 @@ export class AuthController {
     async verifyOtp(@Body() body: { email: string; otp: string }) {
         const { email, otp } = body;
         
-        const pendingUser = pendingUserCache.get<CreateUserDto>(`pending_${email}`);
+        const pendingUser = pendingUserCache.get<RegisterDto>(`pending_${email}`);
         if (!pendingUser) {
              throw new BadRequestException("Phiên đăng ký đã hết hạn.");
         }
