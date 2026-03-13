@@ -1,24 +1,28 @@
-import { IsArray, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import { EPostType, EPostVisibility } from '../../../core/entities/enum.entity';
+import { IsArray, IsOptional, IsString } from 'class-validator';
 
 export class CreatePostDto {
-  @IsNotEmpty()
+  @IsOptional()
   userId: string;
 
   @IsString()
   @IsOptional()
   content?: string;
 
-  @IsNotEmpty()
-  @IsEnum(EPostType)
-  type: EPostType;
+  @IsOptional()
+  @IsString()
+  type?: string;
 
-  @IsEnum(EPostVisibility)
-  visibility: EPostVisibility;
+  @IsOptional()
+  @IsString()
+  visibility?: string;
 
   @IsOptional()
   @IsArray()
   mediaPublicIds?: string[];
+
+  @IsOptional()
+  @IsString()
+  mediaId?: string;
 }
 
 export class PostResponseDto {

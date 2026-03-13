@@ -1,11 +1,17 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, ValidateIf } from 'class-validator';
 
 export class LoginDto {
+  @ValidateIf(o => !o.username)
   @IsString()
-  @IsNotEmpty({ message: 'Tên đăng nhập hoặc email không được để trống' })
-  usernameOrEmail: string;
+  @IsNotEmpty({ message: 'usernameOrEmail is required when username is empty' })
+  usernameOrEmail?: string;
+
+  @ValidateIf(o => !o.usernameOrEmail)
+  @IsString()
+  @IsNotEmpty({ message: 'username is required when usernameOrEmail is empty' })
+  username?: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'Mật khẩu không được để trống' })
+  @IsNotEmpty({ message: 'password cannot be empty' })
   password: string;
 }

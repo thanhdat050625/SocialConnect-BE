@@ -45,14 +45,19 @@ export class MediaService {
     };
   }
 
-  async saveMedia(dto: MediaRequestDto): Promise<ApiResponse<MediaObjectEntity>> {
+  async saveMedia(dto: MediaRequestDto): Promise<ApiResponse<{ id: string }>> {
     try {
+      const secureUrl = dto.secure_url ?? dto.url;
+      if (!secureUrl) {
+        throw new CustomException(HttpStatus.BAD_REQUEST, 'MEDIA_URL_REQUIRED', 'Media URL is required');
+      }
+
       const finalResourceType =
         dto.resource_type === 'image' ? 'image' : dto.resource_type === 'video' ? (dto.is_audio ? 'audio' : 'video') : 'image';
 
       const newMedia = this.mediaRepository.create({
         publicId: dto.public_id,
-        secureUrl: dto.secure_url,
+        secureUrl,
         resourceType: finalResourceType,
         format: dto.format || undefined,
         width: dto.width || 0,
@@ -70,7 +75,8 @@ export class MediaService {
           this.logger.warn(`Cannot remove tmp tag for ${dto.public_id}: ${detail}`);
         });
 
-      return new ApiResponse(true, 'Media metadata saved', newMedia);
+      // Frontend expects saveMedia.data.id to be used as mediaId when creating post.
+      return new ApiResponse(true, 'Media metadata saved', { id: newMedia.publicId });
     } catch (error) {
       this.rethrowOrWrap(error, 'SAVE_MEDIA_FAILED', 'Failed to save media metadata');
     }

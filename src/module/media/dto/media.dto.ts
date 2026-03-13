@@ -6,8 +6,13 @@ export class MediaRequestDto {
   public_id: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'secure_url khong duoc de trong' })
-  secure_url: string;
+  @IsOptional()
+  secure_url?: string;
+
+  // Frontend currently sends "url". Keep alias for backward compatibility.
+  @IsString()
+  @IsOptional()
+  url?: string;
 
   @IsString()
   @IsNotEmpty({ message: 'resource_type khong duoc de trong' })

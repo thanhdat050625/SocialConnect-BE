@@ -10,10 +10,12 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import NodeCache from 'node-cache';
+import { CreateUserDto } from '../users/dto/create-user.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { SendOtpDto } from './dto/send-otp.dto';
 import { OtpService } from './otp.service';
 
 type JwtRequest = Request & { user: { sub: string } };
@@ -44,6 +46,28 @@ export class AuthController {
 
   @Post('register')
   async register(@Body() payload: RegisterDto) {
+    // Frontend flow: send OTP first, then register with mailOtp and receive access token.
+    if (payload.mailOtp) {
+      const verify = await this.otpService.verify(payload.email, payload.mailOtp);
+      if (!verify.ok) {
+        if (verify.reason === 'blocked') {
+          throw new BadRequestException('Account is temporarily blocked for 1 hour.');
+        }
+        if (verify.reason === 'expired') {
+          throw new BadRequestException('OTP expired. Please request a new one.');
+        }
+        throw new BadRequestException('Invalid OTP.');
+      }
+
+      const createUserPayload = this.toCreateUserDto(payload);
+      await this.authService.register(createUserPayload);
+      return this.authService.login({
+        usernameOrEmail: createUserPayload.email,
+        password: createUserPayload.password,
+      });
+    }
+
+    // Backward-compatible flow: validate and send OTP after caching registration payload.
     pendingUserCache.set(`pending_${payload.email}`, payload);
     await this.otpService.sendOtpToEmail(payload.email);
     return {
@@ -52,8 +76,8 @@ export class AuthController {
   }
 
   @Post('send-otp')
-  async sendOtp(@Body('email') email: string) {
-    await this.otpService.sendOtpToEmail(email);
+  async sendOtp(@Body() payload: SendOtpDto) {
+    await this.otpService.sendOtpToEmail(payload.email);
     return { message: 'OTP has been sent to your email' };
   }
 
@@ -76,7 +100,8 @@ export class AuthController {
       throw new BadRequestException('Invalid OTP.');
     }
 
-    const newUser = await this.authService.register(pendingUser);
+    const createUserPayload = this.toCreateUserDto(pendingUser);
+    const newUser = await this.authService.register(createUserPayload);
     pendingUserCache.del(`pending_${email}`);
 
     return {
@@ -89,5 +114,17 @@ export class AuthController {
   @Get('me')
   async getMe(@Req() req: JwtRequest) {
     return this.authService.getMe(req.user.sub);
+  }
+
+  private toCreateUserDto(payload: RegisterDto): CreateUserDto {
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const defaultName = normalizedEmail.split('@')[0];
+    return {
+      email: normalizedEmail,
+      password: payload.password,
+      username: payload.username?.trim() || normalizedEmail,
+      displayName: payload.displayName?.trim() || defaultName,
+      avatarUrl: payload.avatarUrl,
+    };
   }
 }

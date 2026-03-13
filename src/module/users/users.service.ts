@@ -4,6 +4,10 @@ import { Repository } from 'typeorm';
 import { UserEntity } from '../../core/entities/user.entity';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
+import { PostEntity } from '../../core/entities/post.entity';
+import { FriendEntity } from '../../core/entities/friend.entity';
+import { EFriendshipStatus } from '../../core/entities/enum.entity';
+import { MeProfileDto } from './dto/me-profile.dto';
 
 @Injectable()
 export class UserService {
@@ -47,6 +51,40 @@ export class UserService {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
     return user;
+  }
+
+  async getMeProfileById(id: string): Promise<MeProfileDto> {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const [postCount, friendCount] = await Promise.all([
+      this.userRepository.manager
+        .createQueryBuilder(PostEntity, 'post')
+        .leftJoin('post.author', 'author')
+        .where('author.id = :userId', { userId: id })
+        .getCount(),
+      this.userRepository.manager
+        .createQueryBuilder(FriendEntity, 'friend')
+        .leftJoin('friend.user1', 'user1')
+        .leftJoin('friend.user2', 'user2')
+        .where('(user1.id = :userId OR user2.id = :userId)', { userId: id })
+        .andWhere('friend.status = :status', { status: EFriendshipStatus.ACCEPTED })
+        .getCount(),
+    ]);
+
+    return {
+      id: user.id,
+      displayName: user.displayName?.trim() || user.username,
+      username: user.username,
+      email: user.email,
+      phone: user.phone ?? '',
+      role: user.role,
+      isOnline: Boolean(user.isOnline),
+      postCount,
+      friendCount,
+      caption: user.caption ?? null,
+      avatarUrl: user.avatarUrl ?? null,
+    };
   }
 
   async getUserByEmail(email: string) {

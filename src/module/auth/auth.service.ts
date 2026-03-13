@@ -7,6 +7,7 @@ import { TokenBlacklistEntity } from '../../core/entities/token-black-list.entit
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
 import { JwtPayload } from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 @UseInterceptors(ClassSerializerInterceptor)
@@ -17,7 +18,12 @@ export class AuthService {
     ) {}
 
     async login(payload: LoginDto) {
-        const user = await this.userService.getUserForLogin(payload.usernameOrEmail);
+        const identifier = payload.usernameOrEmail ?? payload.username;
+        if (!identifier) {
+            throw new UnauthorizedException('Missing username or email');
+        }
+
+        const user = await this.userService.getUserForLogin(identifier);
         
         if (!user) {
             throw new UnauthorizedException('Tài khoản không tồn tại');
@@ -28,7 +34,7 @@ export class AuthService {
             throw new UnauthorizedException('Sai mật khẩu');
         }
 
-        const payloadJwt = { sub: user.id, username: user.username, role: user.role };
+        const payloadJwt = { sub: user.id, username: user.username, role: user.role, jti: randomUUID() };
         const accessToken = await this.jwtService.signAsync(payloadJwt);
         
         // Decode to get exp
@@ -62,6 +68,6 @@ export class AuthService {
     }
 
     async getMe(userId: string) {
-        return this.userService.getUserById(userId);
+        return this.userService.getMeProfileById(userId);
     }
 }

@@ -1,17 +1,16 @@
 import {
-  Injectable,
   CanActivate,
   ExecutionContext,
-  UnauthorizedException,
   ForbiddenException,
+  Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
+import { EUserRole } from '../../entities/enum.entity';
 import { TokenBlacklistEntity } from '../../entities/token-black-list.entity';
 import { ROLES_KEY } from './roles.decorator';
-import { EUserRole } from '../../entities/enum.entity';
-import { ENV_VARS } from '../../../constants/env.constants';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -22,28 +21,47 @@ export class JwtAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
-    const token = request.headers.authorization?.split(' ')[1];
+    const rawAuthHeader =
+      (request.headers.authorization as string | undefined) ??
+      (request.headers['x-access-token'] as string | undefined);
+    const token = this.extractToken(rawAuthHeader);
 
     if (!token) {
-      throw new UnauthorizedException('Token không tồn tại!');
+      throw new UnauthorizedException('Token does not exist');
     }
 
     const blacklistRepo = this.dataSource.getRepository(TokenBlacklistEntity);
     const isBlacklisted = await blacklistRepo.findOne({ where: { token } });
     if (isBlacklisted) {
-      throw new UnauthorizedException('Token đã đăng xuất hoặc hết hiệu lực!');
+      throw new UnauthorizedException('Token has been logged out or expired');
     }
 
     try {
-      const payload = await this.jwtService.verifyAsync(token, {
-        secret: process.env[ENV_VARS.JWT_SECRET],
-      });
+      // Verify with JwtModule config so sign/verify always use the same secret.
+      const payload = await this.jwtService.verifyAsync(token);
       request.user = payload;
     } catch {
-      throw new UnauthorizedException('Token không hợp lệ hoặc đã hết hạn!');
+      throw new UnauthorizedException('Token is invalid or expired');
     }
 
     return true;
+  }
+
+  private extractToken(rawAuthHeader?: string): string | null {
+    if (!rawAuthHeader) {
+      return null;
+    }
+
+    const value = rawAuthHeader.trim();
+    if (!value) {
+      return null;
+    }
+
+    if (value.toLowerCase().startsWith('bearer ')) {
+      return value.slice(7).trim().replace(/^"|"$/g, '');
+    }
+
+    return value.replace(/^"|"$/g, '');
   }
 }
 
@@ -63,12 +81,12 @@ export class RolesGuard implements CanActivate {
 
     const { user } = context.switchToHttp().getRequest();
     if (!user) {
-      throw new UnauthorizedException('Không tìm thấy thông tin người dùng!');
+      throw new UnauthorizedException('User context not found');
     }
 
     const hasPermission = requiredRoles.includes(user.role);
     if (!hasPermission) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này!');
+      throw new ForbiddenException('You do not have permission to perform this action');
     }
 
     return true;

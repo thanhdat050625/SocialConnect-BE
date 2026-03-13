@@ -5,6 +5,8 @@ export class CustomException extends HttpException {
     super(
       {
         success: false,
+        code,
+        message,
         error: { code, message },
       },
       statusCode,

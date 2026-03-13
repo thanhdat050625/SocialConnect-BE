@@ -26,6 +26,7 @@ import { AuthModule } from './module/auth/auth.module';
 import { EmailModule } from './module/email/email.module';
 import { MediaModule } from './module/media/media.module';
 import { PostModule } from './module/post/post.module';
+import { SearchModule } from './module/search/search.module';
 import { UsersModule } from './module/users/users.module';
 
 @Module({
@@ -36,6 +37,7 @@ import { UsersModule } from './module/users/users.module';
     EmailModule,
     MediaModule,
     PostModule,
+    SearchModule,
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
       {

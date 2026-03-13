@@ -1,7 +1,10 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Request } from 'express';
 import { CreatePostDto } from './dto/post.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { PostService } from './post.service';
+
+type JwtRequest = Request & { user?: { sub?: string } };
 
 @Controller('posts')
 export class PostController {
@@ -9,19 +12,32 @@ export class PostController {
 
   @UseGuards(JwtAuthGuard)
   @Post()
-  async createPost(@Body() dto: CreatePostDto) {
-    return this.postService.createPost(dto);
+  async createPost(@Body() dto: CreatePostDto, @Req() req: JwtRequest) {
+    return this.postService.createPost(dto, req.user?.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('newsfeed')
+  async getNewsFeed(
+    @Query('after') after?: string,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
+  ) {
+    return this.postService.getNewsFeed(after, limit);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('user/:userId')
+  async getPostsByUser(
+    @Param('userId') userId: string,
+    @Query('after') after?: string,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
+  ) {
+    return this.postService.getPostsByUserId(userId, after, limit);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
   async getPost(@Param('id') id: string) {
     return this.postService.getPostById(id);
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Get('user/:userId')
-  async getPostsByUser(@Param('userId') userId: string) {
-    return this.postService.getPostsByUserId(userId);
   }
 }
