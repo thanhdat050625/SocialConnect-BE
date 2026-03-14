@@ -1,13 +1,11 @@
-/* eslint-disable prettier/prettier */
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Module } from '@nestjs/common';
-import { MediaService } from './media.service';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { MediaController } from './media.controller';
-import { MediaObjectEntity } from '../../core/entities/media-object';
+import { MediaService } from './media.service';
+
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([MediaObjectEntity]),
-  ],
+  imports: [TypeOrmModule.forFeature([MediaObjectEntity])],
   providers: [MediaService],
   controllers: [MediaController],
   exports: [MediaService],

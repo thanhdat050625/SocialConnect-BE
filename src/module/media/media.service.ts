@@ -1,24 +1,23 @@
-
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { v2 as cloudinary } from 'cloudinary';
-import { ENV_VARS } from '../../constants/env.constants';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MediaObjectEntity } from '../../core/entities/media-object';
-import { Repository } from 'typeorm';
-import { MediaRequestDto } from '../../core/dtos/media.dto';
-import { ApiResponse } from '../../core/dtos/ApiResponse.dto';
-import { CustomException } from '../../core/exceptions/custom.exception';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { v2 as cloudinary } from 'cloudinary';
+import { Repository } from 'typeorm';
+import { ENV_VARS } from '../../constants/env.constants';
+import { ApiResponse } from '../../core/dto/api-response.dto';
+import { MediaObjectEntity } from '../../core/entities/media-object.entity';
+import { CustomException } from '../../core/exceptions/custom.exception';
+import { MediaRequestDto } from './dto/media.dto';
 
 @Injectable()
 export class MediaService {
   private readonly logger = new Logger(MediaService.name);
 
   constructor(
-    private configService: ConfigService,
+    private readonly configService: ConfigService,
     @InjectRepository(MediaObjectEntity)
-    private mediaRepository: Repository<MediaObjectEntity>,
+    private readonly mediaRepository: Repository<MediaObjectEntity>,
   ) {
     cloudinary.config({
       cloud_name: this.configService.get<string>(ENV_VARS.CLOUDINARY_CLOUD_NAME) as string,
@@ -28,44 +27,43 @@ export class MediaService {
   }
 
   getUploadSignature() {
-    const timestamp = Math.round(new Date().getTime() / 1000);
+    const timestamp = Math.round(Date.now() / 1000);
     const folderName = this.configService.get<string>(ENV_VARS.CLOUDINARY_FOLDER) as string;
     const tags = 'tmp';
-
-    const paramsToSign = {
-      timestamp: timestamp,
-      folder: folderName,
-      tags: tags,
-    };
-    const apiSecret = this.configService.get<string>(ENV_VARS.CLOUDINARY_API_SECRET) as string;
-
-    const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+    const signature = cloudinary.utils.api_sign_request(
+      { timestamp, folder: folderName, tags },
+      this.configService.get<string>(ENV_VARS.CLOUDINARY_API_SECRET) as string,
+    );
 
     return {
-      signature: signature,
-      timestamp: timestamp,
+      signature,
+      timestamp,
       folder: folderName,
       api_key: this.configService.get<string>(ENV_VARS.CLOUDINARY_API_KEY),
       cloud_name: this.configService.get<string>(ENV_VARS.CLOUDINARY_CLOUD_NAME),
-      tags: tags,
+      tags,
     };
   }
 
-  async saveMedia(dto: MediaRequestDto): Promise<ApiResponse<any>> {
+  async saveMedia(dto: MediaRequestDto): Promise<ApiResponse<{ id: string }>> {
     try {
-      // format resource type
-      let finalResourceType: string;
-      if (dto.resource_type === 'image') {
-        finalResourceType = 'image';
-      } else if (dto.resource_type === 'video') {
-        finalResourceType = dto.is_audio ? 'audio' : 'video';
-      } else {
-        finalResourceType = 'image';
+      const secureUrl = dto.secure_url ?? dto.url;
+      if (!secureUrl) {
+        throw new CustomException(HttpStatus.BAD_REQUEST, 'MEDIA_URL_REQUIRED', 'Media URL is required');
       }
+
+      const finalResourceType =
+        dto.resource_type === 'image'
+          ? 'image'
+          : dto.resource_type === 'video'
+            ? dto.is_audio
+              ? 'audio'
+              : 'video'
+            : 'image';
 
       const newMedia = this.mediaRepository.create({
         publicId: dto.public_id,
-        secureUrl: dto.secure_url,
+        secureUrl,
         resourceType: finalResourceType,
         format: dto.format || undefined,
         width: dto.width || 0,
@@ -76,53 +74,54 @@ export class MediaService {
       });
       await this.mediaRepository.save(newMedia);
 
-      // Remove tags 'tmp' - fire and forget, không block response
-      cloudinary.uploader.remove_tag('tmp', [dto.public_id], {
-        resource_type: dto.resource_type,
-      }).catch((err) => this.logger.warn(`Không thể xóa tag tmp cho ${dto.public_id}: ${err?.error?.message ?? JSON.stringify(err)}`));
+      cloudinary.uploader
+        .remove_tag('tmp', [dto.public_id], { resource_type: dto.resource_type })
+        .catch(err => {
+          const detail = err instanceof Error ? err.message : JSON.stringify(err);
+          this.logger.warn(`Cannot remove tmp tag for ${dto.public_id}: ${detail}`);
+        });
 
-      return new ApiResponse(true, 'Lưu thông tin media thành công', newMedia);
+      return new ApiResponse(true, 'Media metadata saved', { id: newMedia.publicId });
     } catch (error) {
-      this.logger.error('SAVE_MEDIA_FAILED', error);
-      throw new CustomException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'SAVE_MEDIA_FAILED',
-        'Đã xảy ra lỗi khi lưu thông tin media',
-      );
+      this.rethrowOrWrap(error, 'SAVE_MEDIA_FAILED', 'Failed to save media metadata');
     }
   }
 
-  async cleanupTemporaryMedia(): Promise<any> {
+  async cleanupTemporaryMedia(): Promise<{
+    images: Record<string, string>;
+    videos: Record<string, string>;
+    raws: Record<string, string>;
+  }> {
     try {
-      this.logger.log('Bắt đầu dọn dẹp các file media có tag "tmp"...');
-      
       const [imageResult, videoResult, rawResult] = await Promise.all([
         cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'image' }),
-        cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'video' }), // video bao gồm cả audio
+        cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'video' }),
         cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'raw' }),
       ]);
-      
-      const totalDeleted = {
+
+      return {
         images: imageResult.deleted,
         videos: videoResult.deleted,
         raws: rawResult.deleted,
       };
-
-      this.logger.log(`Dọn dẹp hoàn tất: ${JSON.stringify(totalDeleted)}`);
-      return totalDeleted;
     } catch (error) {
-      this.logger.error('Lỗi khi dọn dẹp media tạm thời trên Cloudinary', error);
-      throw new CustomException(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        'CLEANUP_FAILED',
-        'Đã xảy ra lỗi khi xóa file tạm trên Cloud, vui lòng kiểm tra lại cấu hình.',
-      );
+      this.rethrowOrWrap(error, 'CLEANUP_FAILED', 'Failed to cleanup temporary media');
     }
   }
 
   @Cron(CronExpression.EVERY_3_HOURS)
   async handleCronCleanup() {
-    this.logger.log('[CRON JOB] Tự động kích hoạt tác vụ xóa rác Cloudinary...');
+    this.logger.log('[CRON] Triggering cleanup for temporary Cloudinary assets');
     await this.cleanupTemporaryMedia();
+  }
+
+  private rethrowOrWrap(error: unknown, code: string, message: string): never {
+    if (error instanceof CustomException) {
+      throw error;
+    }
+
+    const stack = error instanceof Error ? error.stack : String(error);
+    this.logger.error(code, stack);
+    throw new CustomException(HttpStatus.INTERNAL_SERVER_ERROR, code, message);
   }
 }

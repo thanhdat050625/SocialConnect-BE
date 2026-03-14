@@ -1,18 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { PostService } from './post.service';
+import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
+import { PostEntity } from '../../core/entities/post.entity';
+import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostController } from './post.controller';
-import { PostEntity } from 'src/core/entities/post';
-import { PostAttachmentEntity } from 'src/core/entities/post-attachment';
-import { MediaObjectEntity } from 'src/core/entities/media-object';
-import { MediaModule } from '../media/media.module';
+import { PostService } from './post.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([PostEntity, PostAttachmentEntity, MediaObjectEntity]),
-    MediaModule,
-  ],
-  providers: [PostService],
+  imports: [TypeOrmModule.forFeature([PostEntity, PostAttachmentEntity, MediaObjectEntity])],
   controllers: [PostController],
+  providers: [PostService],
 })
 export class PostModule {}

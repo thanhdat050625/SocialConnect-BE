@@ -1,11 +1,13 @@
 import { UserService } from '../users/users.service';
-import { CreateUserDto } from 'src/core/dtos/user.dto';
+import { CreateUserDto } from '../users/dto/create-user.dto';
 import { Injectable, UseInterceptors, ClassSerializerInterceptor, UnauthorizedException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
-import { TokenBlacklistEntity } from 'src/core/entities/token-black-list';
-import { LoginDto } from 'src/core/dtos/user.dto';
+import { TokenBlacklistEntity } from '../../core/entities/token-black-list.entity';
+import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
+import { JwtPayload } from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 @UseInterceptors(ClassSerializerInterceptor)
@@ -16,7 +18,12 @@ export class AuthService {
     ) {}
 
     async login(payload: LoginDto) {
-        const user = await this.userService.getUserForLogin(payload.usernameOrEmail);
+        const identifier = payload.usernameOrEmail ?? payload.username;
+        if (!identifier) {
+            throw new UnauthorizedException('Missing username or email');
+        }
+
+        const user = await this.userService.getUserForLogin(identifier);
         
         if (!user) {
             throw new UnauthorizedException('Tài khoản không tồn tại');
@@ -27,18 +34,20 @@ export class AuthService {
             throw new UnauthorizedException('Sai mật khẩu');
         }
 
-        const payloadJwt = { sub: user.id, username: user.username, role: user.role };
+        const payloadJwt = { sub: user.id, username: user.username, role: user.role, jti: randomUUID() };
         const accessToken = await this.jwtService.signAsync(payloadJwt);
+        
+        // Decode to get exp
+        const decoded = this.jwtService.decode(accessToken) as JwtPayload | null;
+        const expiresIn =
+          typeof decoded?.exp === 'number'
+            ? decoded.exp - Math.floor(Date.now() / 1000)
+            : 3600;
 
         return {
-            message: 'Đăng nhập thành công',
-            accessToken,
-            user: { 
-                id: user.id, 
-                username: user.username, 
-                email: user.email, 
-                role: user.role 
-            }
+            accessToken: accessToken,
+            tokenType: 'Bearer',
+            expiresIn: expiresIn
         };
     }
 
@@ -59,6 +68,6 @@ export class AuthService {
     }
 
     async getMe(userId: string) {
-        return this.userService.getUserById(userId);
+        return this.userService.getMeProfileById(userId);
     }
 }

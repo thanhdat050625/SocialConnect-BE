@@ -1,12 +1,15 @@
-/* eslint-disable prettier/prettier */
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 export class CustomException extends HttpException {
-  constructor(
-    status: HttpStatus,
-    errorCode: string,
-    message: string,
-  ) {
-    super({ errorCode, message }, status);
+  constructor(statusCode: HttpStatus, code: string, message: string) {
+    super(
+      {
+        success: false,
+        code,
+        message,
+        error: { code, message },
+      },
+      statusCode,
+    );
   }
 }

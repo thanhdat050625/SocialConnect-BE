@@ -1,44 +1,43 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
+import { ENV_VARS } from '../../constants/env.constants';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private transporter: nodemailer.Transporter;
+  private readonly transporter: nodemailer.Transporter;
 
   constructor() {
-    // Khởi tạo công cụ gửi mail kết nối với Gmail
     this.transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS, 
+        user: process.env[ENV_VARS.EMAIL_USER],
+        pass: process.env[ENV_VARS.EMAIL_PASS],
       },
     });
   }
 
   async sendOtp(toEmail: string, otp: string) {
     try {
-      const mailOptions = {
-        from: `"Social Connect" <${process.env.EMAIL_USER}>`, // Tên người gửi
+      await this.transporter.sendMail({
+        from: `"Social Connect" <${process.env[ENV_VARS.EMAIL_USER]}>`,
         to: toEmail,
-        subject: 'Mã xác thực OTP của bạn',
+        subject: 'OTP verification code',
         html: `
           <div style="font-family: Arial, sans-serif; padding: 20px;">
-            <h2>Chào mừng bạn đến với Social Connect!</h2>
-            <p>Mã xác thực (OTP) của bạn là: <strong style="font-size: 24px; color: #4CAF50;">${otp}</strong></p>
-            <p>Mã này sẽ hết hạn trong vòng 5 phút.</p>
-            <p>Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>
+            <h2>Welcome to Social Connect!</h2>
+            <p>Your OTP code is: <strong style="font-size: 24px; color: #4CAF50;">${otp}</strong></p>
+            <p>This code expires in 5 minutes.</p>
+            <p>Please do not share this code with anyone.</p>
           </div>
         `,
-      };
+      });
 
-      await this.transporter.sendMail(mailOptions);
-      this.logger.log(`OTP đã được gửi thành công tới ${toEmail}`);
-      
+      this.logger.log(`OTP sent successfully to ${toEmail}`);
     } catch (error) {
-      this.logger.error(`Lỗi khi gửi email tới ${toEmail}:`, error);
-      throw new Error('Không thể gửi email OTP lúc này.');
+      const stack = error instanceof Error ? error.stack : String(error);
+      this.logger.error(`Failed to send email to ${toEmail}`, stack);
+      throw new ServiceUnavailableException('Cannot send OTP email right now.');
     }
   }
 }

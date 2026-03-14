@@ -1,49 +1,60 @@
 import { Module } from '@nestjs/common';
-
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { UserEntity } from './core/entities/user';
-import { UserLocationEntity } from './core/entities/user-location';
-import { PostEntity } from './core/entities/post';
-import { PostLikeEntity } from './core/entities/post-like';
-import { PostSaveEntity } from './core/entities/post-save';
-import { PostCommentEntity } from './core/entities/post-comment';
-import { PostAttachmentEntity } from './core/entities/post-attachment';
-import { FriendEntity } from './core/entities/friend';
-import { BlockEntity } from './core/entities/block';
-import { ReportEntity } from './core/entities/report';
-import { NotificationEntity } from './core/entities/notification';
-import { ConversationEntity } from './core/entities/conversation';
-import { MessageEntity } from './core/entities/message';
-import { MessageAttachmentEntity } from './core/entities/message-attachment';
-import { MediaObjectEntity } from './core/entities/media-object';
-import { DataSource } from 'typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
-import { AuthController } from './module/auth/auth.controller';
-import { AuthService } from './module/auth/auth.service';
-import { UserService } from './module/users/users.service';
-import { UserRepository } from './module/users/userRepository';
-import { EmailService } from './module/email/email.service';
-import { OtpService } from './module/auth/otp.service';
-import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { BlockEntity } from './core/entities/block.entity';
+import { ConversationEntity } from './core/entities/conversation.entity';
+import { FriendEntity } from './core/entities/friend.entity';
+import { MediaObjectEntity } from './core/entities/media-object.entity';
+import { MessageAttachmentEntity } from './core/entities/message-attachment.entity';
+import { MessageEntity } from './core/entities/message.entity';
+import { NotificationEntity } from './core/entities/notification.entity';
+import { PostAttachmentEntity } from './core/entities/post-attachment.entity';
+import { PostCommentEntity } from './core/entities/post-comment.entity';
+import { PostLikeEntity } from './core/entities/post-like.entity';
+import { PostSaveEntity } from './core/entities/post-save.entity';
+import { PostEntity } from './core/entities/post.entity';
+import { ReportEntity } from './core/entities/report.entity';
+import { TokenBlacklistEntity } from './core/entities/token-black-list.entity';
+import { UserLocationEntity } from './core/entities/user-location.entity';
+import { UserEntity } from './core/entities/user.entity';
+import { CustomThrottlerGuard } from './core/security/throttler/custom-throttler.guard';
+import { ENV_VARS } from './constants/env.constants';
+import { AuthModule } from './module/auth/auth.module';
+import { EmailModule } from './module/email/email.module';
 import { MediaModule } from './module/media/media.module';
 import { PostModule } from './module/post/post.module';
-import { TokenBlacklistEntity } from './core/entities/token-black-list';
+import { SearchModule } from './module/search/search.module';
+import { UsersModule } from './module/users/users.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-
+    AuthModule,
+    UsersModule,
+    EmailModule,
+    MediaModule,
+    PostModule,
+    SearchModule,
+    ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 1000,
+        limit: 3,
+      },
+    ]),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         type: 'mysql',
-        host: configService.get<string>('DB_HOST'),
-        port: configService.get<number>('DB_PORT'),
-        username: configService.get<string>('DB_USERNAME'),
-        password: configService.get<string>('DB_PASSWORD'),
-        database: configService.get<string>('DB_DATABASE'),
+        host: configService.get<string>(ENV_VARS.DB_HOST),
+        port: configService.get<number>(ENV_VARS.DB_PORT),
+        username: configService.get<string>(ENV_VARS.DB_USERNAME),
+        password: configService.get<string>(ENV_VARS.DB_PASSWORD),
+        database: configService.get<string>(ENV_VARS.DB_DATABASE),
         entities: [
           UserEntity,
           UserLocationEntity,
@@ -62,36 +73,15 @@ import { TokenBlacklistEntity } from './core/entities/token-black-list';
           MediaObjectEntity,
           TokenBlacklistEntity,
         ],
-        synchronize: true,
-      }),
-    }),
-
-    MediaModule,
-    PostModule,
-    ScheduleModule.forRoot(),
-    JwtModule.registerAsync({
-      global: true,
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
-        signOptions: { 
-          expiresIn: (configService.get<string>('JWT_EXPIRES_IN')) as any 
-        },
+        synchronize: configService.get<string>(ENV_VARS.NODE_ENV) !== 'production',
       }),
     }),
   ],
-  controllers: [AuthController],
   providers: [
-    AuthService,
-    UserService,
     {
-      provide: UserRepository,
-      useFactory: (dataSource: DataSource) => new UserRepository(dataSource),
-      inject: [DataSource],
+      provide: APP_GUARD,
+      useClass: CustomThrottlerGuard,
     },
-    EmailService,
-    OtpService,
   ],
 })
 export class AppModule {}
