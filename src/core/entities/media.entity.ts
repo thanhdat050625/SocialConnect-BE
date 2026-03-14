@@ -4,7 +4,7 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
 } from 'typeorm';
-import { EMediaType } from './enum';
+import { EMediaType } from './enum.entity';
 
 @Entity('media_objects')
 export class MediaObject {

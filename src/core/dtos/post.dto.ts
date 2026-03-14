@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsString, IsEnum, IsArray, IsOptional } from "class-validator";
-import { EPostVisibility, EPostType } from "src/core/entities/enum";
+import { EPostVisibility, EPostType } from "src/core/entities/enum.entity";
 
 export class CreatePostDto {
     @IsNotEmpty()
