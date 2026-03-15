@@ -7,7 +7,11 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsString()
-  username?: string;
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  caption?: string;
 
   @IsOptional()
   @IsUrl()
