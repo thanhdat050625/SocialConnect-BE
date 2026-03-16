@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsArray, IsOptional, IsString } from 'class-validator';
 
 export class CreatePostDto {
@@ -18,11 +19,23 @@ export class CreatePostDto {
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string' && value.trim()) return [value.trim()];
+    return [];
+  })
   mediaPublicIds?: string[];
 
   @IsOptional()
-  @IsString()
-  mediaId?: string;
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string' && value.trim()) return [value.trim()];
+    return [];
+  })
+  mediaId?: string[];
 }
 
 export class PostResponseDto {

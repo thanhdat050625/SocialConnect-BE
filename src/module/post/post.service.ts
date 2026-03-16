@@ -34,7 +34,7 @@ export class PostService {
 
       const mediaPublicIds = [
         ...(dto.mediaPublicIds ?? []),
-        ...(dto.mediaId ? [dto.mediaId] : []),
+        ...(dto.mediaId ?? []),
       ];
       const content = dto.content?.trim() ?? '';
       if (!content && mediaPublicIds.length === 0) {
