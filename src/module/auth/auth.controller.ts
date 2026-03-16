@@ -15,7 +15,9 @@ import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
+import { VerifyOtpDto } from './dto/verifyOtp.dto';
 import { OtpService } from './otp.service';
 
 type JwtRequest = Request & { user: { sub: string } };
@@ -82,7 +84,7 @@ export class AuthController {
   }
 
   @Post('verify-otp')
-  async verifyOtp(@Body() body: { email: string; otp: string }) {
+  async verifyOtp(@Body() body: VerifyOtpDto) {
     const { email, otp } = body;
     const pendingUser = pendingUserCache.get<RegisterDto>(`pending_${email}`);
     if (!pendingUser) {
@@ -108,6 +110,25 @@ export class AuthController {
       message: 'OTP verified and account registered successfully.',
       user: newUser,
     };
+  }
+
+  @Post('forgot-password/request-otp')
+  async requestForgotPasswordOtp(@Body() payload: SendOtpDto) {
+    return this.authService.requestPasswordResetOtp(payload.email);
+  }
+
+  @Post('forgot-password/verify-otp')
+  async verifyForgotPasswordOtp(@Body() payload: VerifyOtpDto) {
+    return this.authService.verifyPasswordResetOtp(payload.email, payload.otp);
+  }
+
+  @Post('forgot-password/reset')
+  async resetPassword(@Body() payload: ResetPasswordDto) {
+    return this.authService.resetPassword(
+      payload.resetToken,
+      payload.newPassword,
+      payload.confirmPassword,
+    );
   }
 
   @UseGuards(JwtAuthGuard)

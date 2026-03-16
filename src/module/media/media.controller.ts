@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { ApiResponse } from '../../core/dto/api-response.dto';
-import { MediaRequestDto } from './dto/media.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
+import { MediaRequestDto } from './dto/media.dto';
 import { MediaService } from './media.service';
 
 @Controller('media')

@@ -51,3 +51,9 @@ export enum ENotiType {
   FRIEND_ACCEPT = 'FRIEND_ACCEPT',
   LOCATION_SHARED = 'LOCATION_SHARED',
 }
+
+export enum EMediaType {
+  IMAGE = 'IMAGE',
+  VIDEO = 'VIDEO',
+  AUDIO = 'AUDIO',
+}

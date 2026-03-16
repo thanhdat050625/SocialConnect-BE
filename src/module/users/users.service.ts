@@ -110,4 +110,12 @@ export class UserService {
   async listUsers(limit = 20, offset = 0) {
     return this.userRepository.find({ take: limit, skip: offset });
   }
+
+  async updatePasswordByEmail(email: string, newPassword: string) {
+    const user = await this.userRepository.findOne({ where: { email } });
+    if (!user) throw new NotFoundException('User not found');
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await this.userRepository.update(user.id, { passwordHash: hashedPassword });
+    return { message: 'Password updated successfully' };
+  }
 }

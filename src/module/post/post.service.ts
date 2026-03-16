@@ -34,7 +34,11 @@ export class PostService {
       ];
       const content = dto.content?.trim() ?? '';
       if (!content && mediaPublicIds.length === 0) {
-        throw new CustomException(HttpStatus.BAD_REQUEST, 'POST_CONTENT_REQUIRED', 'Post content is required');
+        throw new CustomException(
+          HttpStatus.BAD_REQUEST,
+          'POST_CONTENT_REQUIRED',
+          'Post content is required',
+        );
       }
 
       const newPost = this.postRepository.create({
@@ -125,7 +129,10 @@ export class PostService {
       .addOrderBy('post.id', 'DESC');
   }
 
-  private async applyAfterCursor(queryBuilder: SelectQueryBuilder<PostEntity>, after?: string): Promise<void> {
+  private async applyAfterCursor(
+    queryBuilder: SelectQueryBuilder<PostEntity>,
+    after?: string,
+  ): Promise<void> {
     if (!after) {
       return;
     }
