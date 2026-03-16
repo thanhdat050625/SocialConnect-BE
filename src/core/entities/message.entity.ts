@@ -13,10 +13,10 @@ export class MessageEntity {
   type: EMessageType;
 
   @Column({ type: 'text', nullable: true })
-  text: string;
+  text: string | null;
 
-  @Column({ nullable: true })
-  replyToMessageId: string;
+  @Column({ type: 'varchar', length: 36, nullable: true })
+  replyToMessageId: string | null;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createAt: Date;

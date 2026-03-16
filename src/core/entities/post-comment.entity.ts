@@ -10,6 +10,9 @@ export class PostCommentEntity {
   @Column({ type: 'text' })
   content: string;
 
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt: Date;
+
   @ManyToOne(() => UserEntity, user => user.comments, { onDelete: 'CASCADE' })
   user: UserEntity;
 
