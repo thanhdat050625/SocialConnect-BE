@@ -7,4 +7,7 @@ export class CommentResponseDto {
   content: string;
   createdAt: string;
   likeCount: number;
+  parentCommentId: string | null;
+  mediaUrl: string | null;
+  mediaType: string | null;
 }

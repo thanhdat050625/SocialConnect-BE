@@ -5,9 +5,11 @@ import { EPostType, EPostVisibility } from '../../core/entities/enum.entity';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
 import { PostCommentEntity } from '../../core/entities/post-comment.entity';
+import { PostLikeEntity } from '../../core/entities/post-like.entity';
 import { PostEntity } from '../../core/entities/post.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
 import { CommentResponseDto } from './dto/comment.dto';
+import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreatePostDto, PostResponseDto } from './dto/post.dto';
 
 @Injectable()
@@ -21,6 +23,8 @@ export class PostService {
     private readonly postAttachmentRepository: Repository<PostAttachmentEntity>,
     @InjectRepository(PostCommentEntity)
     private readonly postCommentRepository: Repository<PostCommentEntity>,
+    @InjectRepository(PostLikeEntity)
+    private readonly postLikeRepository: Repository<PostLikeEntity>,
     @InjectRepository(MediaObjectEntity)
     private readonly mediaObjectRepository: Repository<MediaObjectEntity>,
   ) {}
@@ -123,12 +127,17 @@ export class PostService {
     }
   }
 
-  async getPostComments(postId: string): Promise<CommentResponseDto[]> {
+  async getPostComments(postId: string, page?: number, size?: number): Promise<CommentResponseDto[]> {
     try {
+      const normalizedPage = Math.max(0, page ?? 0);
+      const normalizedSize = Math.min(Math.max(size ?? 20, 1), 50);
+
       const comments = await this.postCommentRepository.find({
         where: { post: { id: postId } },
-        relations: ['post', 'user'],
+        relations: ['post', 'user', 'parentComment', 'media'],
         order: { createdAt: 'DESC', id: 'DESC' },
+        skip: normalizedPage * normalizedSize,
+        take: normalizedSize,
       });
 
       return comments.map(comment => ({
@@ -140,9 +149,120 @@ export class PostService {
         content: comment.content ?? '',
         createdAt: comment.createdAt?.toISOString?.() ?? new Date().toISOString(),
         likeCount: 0,
+        parentCommentId: comment.parentComment ? String(comment.parentComment.id) : null,
+        mediaUrl: comment.media?.secureUrl ?? null,
+        mediaType: comment.media?.resourceType?.toUpperCase() ?? null,
       }));
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_POST_COMMENTS_FAILED', 'Failed to retrieve comments');
+    }
+  }
+
+  async createComment(postId: string, userId: string, dto: CreateCommentDto): Promise<void> {
+    try {
+      if (!userId) {
+        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+      }
+
+      const content = dto.content?.trim() ?? '';
+      if (!content && !dto.mediaId) {
+        throw new CustomException(
+          HttpStatus.BAD_REQUEST,
+          'COMMENT_CONTENT_REQUIRED',
+          'Comment content is required',
+        );
+      }
+
+      const post = await this.postRepository.findOne({ where: { id: postId } });
+      if (!post) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+
+      let parentComment: PostCommentEntity | null = null;
+      if (dto.parentCommentId) {
+        const parentId = Number(dto.parentCommentId);
+        if (!Number.isInteger(parentId) || parentId <= 0) {
+          throw new CustomException(
+            HttpStatus.BAD_REQUEST,
+            'INVALID_PARENT_COMMENT_ID',
+            'Invalid parent comment id',
+          );
+        }
+
+        parentComment = await this.postCommentRepository.findOne({
+          where: { id: parentId, post: { id: postId } },
+        });
+        if (!parentComment) {
+          throw new CustomException(HttpStatus.NOT_FOUND, 'PARENT_COMMENT_NOT_FOUND', 'Parent comment not found');
+        }
+      }
+
+      let media: MediaObjectEntity | null = null;
+      if (dto.mediaId) {
+        media = await this.mediaObjectRepository.findOne({ where: { publicId: dto.mediaId } });
+        if (!media) {
+          throw new CustomException(HttpStatus.BAD_REQUEST, 'MEDIA_NOT_FOUND', 'Media not found');
+        }
+      }
+
+      const newComment = this.postCommentRepository.create({
+        post: { id: postId },
+        user: { id: userId },
+        content,
+        parentComment,
+        media,
+      });
+      await this.postCommentRepository.save(newComment);
+
+      await this.postRepository
+        .createQueryBuilder()
+        .update(PostEntity)
+        .set({ commentCount: () => 'commentCount + 1' })
+        .where('id = :postId', { postId })
+        .execute();
+    } catch (error) {
+      this.rethrowOrWrap(error, 'CREATE_COMMENT_FAILED', 'Failed to create comment');
+    }
+  }
+
+  async toggleLike(postId: string, userId: string): Promise<void> {
+    try {
+      if (!userId) {
+        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+      }
+
+      const post = await this.postRepository.findOne({ where: { id: postId } });
+      if (!post) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+
+      const existingLike = await this.postLikeRepository.findOne({
+        where: {
+          post: { id: postId },
+          user: { id: userId },
+        },
+      });
+
+      if (existingLike) {
+        await this.postLikeRepository.delete(existingLike.id);
+        await this.postRepository.update(
+          { id: postId },
+          { likeCount: Math.max((post.likeCount ?? 0) - 1, 0) },
+        );
+        return;
+      }
+
+      const newLike = this.postLikeRepository.create({
+        post: { id: postId },
+        user: { id: userId },
+      });
+      await this.postLikeRepository.save(newLike);
+      await this.postRepository.update(
+        { id: postId },
+        { likeCount: (post.likeCount ?? 0) + 1 },
+      );
+    } catch (error) {
+      this.rethrowOrWrap(error, 'TOGGLE_LIKE_FAILED', 'Failed to like post');
     }
   }
 

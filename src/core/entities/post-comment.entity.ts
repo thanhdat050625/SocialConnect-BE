@@ -1,6 +1,7 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
 import { UserEntity } from './user.entity';
 import { PostEntity } from './post.entity';
+import { MediaObjectEntity } from './media-object.entity';
 
 @Entity('post_comments')
 export class PostCommentEntity {
@@ -20,8 +21,12 @@ export class PostCommentEntity {
   post: PostEntity;
 
   @ManyToOne(() => PostCommentEntity, comment => comment.replies, { nullable: true, onDelete: 'SET NULL' })
-  parentComment: PostCommentEntity;
+  parentComment: PostCommentEntity | null;
 
   @OneToMany(() => PostCommentEntity, comment => comment.parentComment)
   replies: PostCommentEntity[];
+
+  @ManyToOne(() => MediaObjectEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'mediaPublicId' })
+  media: MediaObjectEntity | null;
 }

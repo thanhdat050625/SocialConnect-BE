@@ -1,5 +1,6 @@
-import { Body, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
+import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreatePostDto } from './dto/post.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { PostService } from './post.service';
@@ -37,8 +38,30 @@ export class PostController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':postId/comments')
-  async getPostComments(@Param('postId') postId: string) {
-    return this.postService.getPostComments(postId);
+  async getPostComments(
+    @Param('postId') postId: string,
+    @Query('page', new DefaultValuePipe(0), ParseIntPipe) page: number,
+    @Query('size', new DefaultValuePipe(20), ParseIntPipe) size: number,
+  ) {
+    return this.postService.getPostComments(postId, page, size);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':postId/comments')
+  @HttpCode(HttpStatus.CREATED)
+  async createComment(
+    @Param('postId') postId: string,
+    @Body() dto: CreateCommentDto,
+    @Req() req: JwtRequest,
+  ): Promise<void> {
+    await this.postService.createComment(postId, req.user?.sub ?? '', dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':postId/like')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async likePost(@Param('postId') postId: string, @Req() req: JwtRequest): Promise<void> {
+    await this.postService.toggleLike(postId, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
