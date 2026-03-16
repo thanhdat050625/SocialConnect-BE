@@ -7,10 +7,11 @@ import { PostEntity } from '../../core/entities/post.entity';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostController } from './post.controller';
 import { PostService } from './post.service';
+import { VideosController } from './videos.controller';
 
 @Module({
   imports: [TypeOrmModule.forFeature([PostEntity, PostAttachmentEntity, PostCommentEntity, PostLikeEntity, MediaObjectEntity])],
-  controllers: [PostController],
+  controllers: [PostController, VideosController],
   providers: [PostService],
 })
 export class PostModule {}

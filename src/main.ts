@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ENV_VARS } from './constants/env.constants';
@@ -8,7 +8,10 @@ import { LoggingInterceptor } from './core/common/interceptors/logging.intercept
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api');
+  // Keep compatibility with FE route GET /videos while other APIs stay under /api.
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'videos', method: RequestMethod.GET }],
+  });
   app.enableCors();
   app.useGlobalPipes(
     new ValidationPipe({

@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
-import { AuthPublicController } from './auth.public.controller';
 import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 import { UsersModule } from '../users/users.module';
@@ -27,7 +26,7 @@ import { StringValue } from 'ms';
       }),
     }),
   ],
-  controllers: [AuthController, AuthPublicController],
+  controllers: [AuthController],
   providers: [AuthService, OtpService],
   exports: [AuthService, JwtModule],
 })

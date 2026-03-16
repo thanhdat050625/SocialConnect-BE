@@ -158,6 +158,26 @@ export class PostService {
     }
   }
 
+  async getVideos(after?: string, limit?: number): Promise<PostResponseDto[]> {
+    try {
+      const queryBuilder = this.postRepository
+        .createQueryBuilder('post')
+        .leftJoinAndSelect('post.author', 'author')
+        .leftJoinAndSelect('post.attachments', 'attachments')
+        .leftJoinAndSelect('attachments.media', 'media')
+        .where('LOWER(media.resourceType) = :resourceType', { resourceType: 'video' })
+        .orderBy('post.createdAt', 'DESC')
+        .addOrderBy('post.id', 'DESC')
+        .take(this.normalizeLimit(limit));
+
+      await this.applyAfterCursor(queryBuilder, after);
+      const posts = await queryBuilder.getMany();
+      return posts.map(post => this.toPostResponse(post, true));
+    } catch (error) {
+      this.rethrowOrWrap(error, 'GET_VIDEOS_FAILED', 'Failed to retrieve videos');
+    }
+  }
+
   async createComment(postId: string, userId: string, dto: CreateCommentDto): Promise<void> {
     try {
       if (!userId) {
@@ -353,13 +373,16 @@ export class PostService {
       .toLowerCase();
   }
 
-  private toPostResponse(post: PostEntity): PostResponseDto {
-    const firstMedia = [...(post.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)[0]?.media;
+  private toPostResponse(post: PostEntity, preferVideo = false): PostResponseDto {
+    const sortedAttachments = [...(post.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+    const firstVideoMedia =
+      sortedAttachments.find(attachment => attachment.media?.resourceType?.toLowerCase?.() === 'video')?.media;
+    const firstMedia = preferVideo ? (firstVideoMedia ?? sortedAttachments[0]?.media) : sortedAttachments[0]?.media;
     const mediaKind = firstMedia?.resourceType?.toUpperCase() ?? 'TEXT';
     return {
       id: post.id,
       userId: post.author.id,
-      displayName: post.author.displayName,
+      displayName: post.author.displayName?.trim() || post.author.username,
       userAvatar: post.author.avatarUrl ?? '',
       content: post.content,
       type: post.type,

@@ -85,7 +85,12 @@ export class AuthController {
 
   @Post('verify-otp')
   async verifyOtp(@Body() body: VerifyOtpDto) {
-    const { email, otp } = body;
+    const { email } = body;
+    const otp = body.otp ?? body.mailOtp;
+    if (!otp) {
+      throw new BadRequestException('OTP is required.');
+    }
+
     const pendingUser = pendingUserCache.get<RegisterDto>(`pending_${email}`);
     if (!pendingUser) {
       throw new BadRequestException('Registration session expired.');
@@ -119,15 +124,34 @@ export class AuthController {
 
   @Post('forgot-password/verify-otp')
   async verifyForgotPasswordOtp(@Body() payload: VerifyOtpDto) {
-    return this.authService.verifyPasswordResetOtp(payload.email, payload.otp);
+    const otp = payload.otp ?? payload.mailOtp;
+    if (!otp) {
+      throw new BadRequestException('OTP is required.');
+    }
+
+    return this.authService.verifyPasswordResetOtp(payload.email, otp);
   }
 
   @Post('forgot-password/reset')
   async resetPassword(@Body() payload: ResetPasswordDto) {
-    return this.authService.resetPassword(
-      payload.resetToken,
+    const confirmPassword = payload.password ?? payload.newPassword;
+
+    if (payload.resetToken) {
+      return this.authService.resetPassword(
+        payload.resetToken,
+        payload.newPassword,
+        confirmPassword,
+      );
+    }
+
+    if (!payload.email) {
+      throw new BadRequestException('Email or reset token is required.');
+    }
+
+    return this.authService.resetPasswordByEmail(
+      payload.email,
       payload.newPassword,
-      payload.confirmPassword,
+      confirmPassword
     );
   }
 

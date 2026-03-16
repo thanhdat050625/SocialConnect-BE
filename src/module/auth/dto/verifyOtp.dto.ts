@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class VerifyOtpDto {
   @IsEmail({}, { message: 'email format is invalid' })
@@ -6,6 +6,10 @@ export class VerifyOtpDto {
   email: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'otp cannot be empty' })
-  otp: string;
+  @IsOptional()
+  otp?: string;
+
+  @IsString()
+  @IsOptional()
+  mailOtp?: string;
 }
