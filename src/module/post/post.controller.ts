@@ -36,6 +36,12 @@ export class PostController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get(':postId/comments')
+  async getPostComments(@Param('postId') postId: string) {
+    return this.postService.getPostComments(postId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get(':id')
   async getPost(@Param('id') id: string) {
     return this.postService.getPostById(id);

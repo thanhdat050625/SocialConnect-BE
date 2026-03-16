@@ -4,8 +4,10 @@ import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import { EPostType, EPostVisibility } from '../../core/entities/enum.entity';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
+import { PostCommentEntity } from '../../core/entities/post-comment.entity';
 import { PostEntity } from '../../core/entities/post.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
+import { CommentResponseDto } from './dto/comment.dto';
 import { CreatePostDto, PostResponseDto } from './dto/post.dto';
 
 @Injectable()
@@ -17,6 +19,8 @@ export class PostService {
     private readonly postRepository: Repository<PostEntity>,
     @InjectRepository(PostAttachmentEntity)
     private readonly postAttachmentRepository: Repository<PostAttachmentEntity>,
+    @InjectRepository(PostCommentEntity)
+    private readonly postCommentRepository: Repository<PostCommentEntity>,
     @InjectRepository(MediaObjectEntity)
     private readonly mediaObjectRepository: Repository<MediaObjectEntity>,
   ) {}
@@ -112,6 +116,29 @@ export class PostService {
       return posts.map(post => this.toPostResponse(post));
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_POSTS_BY_USER_ID_FAILED', 'Failed to retrieve posts');
+    }
+  }
+
+  async getPostComments(postId: string): Promise<CommentResponseDto[]> {
+    try {
+      const comments = await this.postCommentRepository.find({
+        where: { post: { id: postId } },
+        relations: ['post', 'user'],
+        order: { createdAt: 'DESC', id: 'DESC' },
+      });
+
+      return comments.map(comment => ({
+        id: String(comment.id),
+        postId: comment.post.id,
+        userId: comment.user.id,
+        displayName: comment.user.displayName?.trim() || comment.user.username,
+        avatarUrl: comment.user.avatarUrl ?? '',
+        content: comment.content ?? '',
+        createdAt: comment.createdAt?.toISOString?.() ?? new Date().toISOString(),
+        likeCount: 0,
+      }));
+    } catch (error) {
+      this.rethrowOrWrap(error, 'GET_POST_COMMENTS_FAILED', 'Failed to retrieve comments');
     }
   }
 

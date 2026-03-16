@@ -23,8 +23,10 @@ import { UserEntity } from './core/entities/user.entity';
 import { CustomThrottlerGuard } from './core/security/throttler/custom-throttler.guard';
 import { ENV_VARS } from './constants/env.constants';
 import { AuthModule } from './module/auth/auth.module';
+import { ConversationsModule } from './module/conversations/conversations.module';
 import { EmailModule } from './module/email/email.module';
 import { MediaModule } from './module/media/media.module';
+import { MessagesModule } from './module/messages/messages.module';
 import { PostModule } from './module/post/post.module';
 import { SearchModule } from './module/search/search.module';
 import { UsersModule } from './module/users/users.module';
@@ -33,6 +35,8 @@ import { UsersModule } from './module/users/users.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     AuthModule,
+    ConversationsModule,
+    MessagesModule,
     UsersModule,
     EmailModule,
     MediaModule,
