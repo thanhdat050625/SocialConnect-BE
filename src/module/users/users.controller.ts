@@ -1,12 +1,15 @@
 import {
   Body,
   Controller,
+  Param,
   Post,
   Patch,
   Req,
   UseGuards,
   UsePipes,
   ValidationPipe,
+  Get,
+  Delete
 } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
@@ -33,4 +36,24 @@ export class UsersController {
   async addFriend(@Req() req: JwtRequest, @Body() payload: AddFriendDto) {
     return this.userService.addFriend(req.user.sub, payload);
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me/friends/requests')
+  async getFriendRequests(@Req() req: JwtRequest) {
+    return this.userService.getListAddFriendRequests(req.user.sub);
+  }
+
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/friends/requests/:friendId/accept')
+  async acceptFriendRequest(@Req() req: JwtRequest, @Param('friendId') friendId: string) {
+    return this.userService.acceptFriendRequest(req.user.sub, friendId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('me/friends/requests/:friendId/reject')
+  async rejectFriendRequest(@Req() req: JwtRequest, @Param('friendId') friendId: string) {
+    return this.userService.rejectFriendRequest(req.user.sub, friendId);
+  }
+
 }
