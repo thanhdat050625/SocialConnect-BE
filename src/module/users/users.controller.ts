@@ -43,6 +43,18 @@ export class UsersController {
     return this.userService.getListAddFriendRequests(req.user.sub);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('me/friends')
+  async getMyFriends(@Req() req: JwtRequest) {
+    return this.userService.getFriendsByUserId(req.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':userId/friends')
+  async getUserFriends(@Param('userId') userId: string) {
+    return this.userService.getFriendsByUserId(userId);
+  }
+
 
   @UseGuards(JwtAuthGuard)
   @Patch('me/friends/requests/:friendId/accept')

@@ -9,6 +9,7 @@ import { FriendEntity } from '../../core/entities/friend.entity';
 import { EFriendshipStatus } from '../../core/entities/enum.entity';
 import { MeProfileDto } from './dto/me-profile.dto';
 import { AddFriendDto } from './dto/add-friend.dto';
+import { FriendListItemDto } from './dto/friend-list-item.dto';
 
 @Injectable()
 export class UserService {
@@ -243,6 +244,39 @@ export class UserService {
         .getMany();
       
       return requests;
+    }
+
+    async getFriendsByUserId(userId: string) {
+      const user = await this.userRepository.findOne({ where: { id: userId } });
+      if (!user) {
+        throw new NotFoundException('User not found');
+      }
+
+      const relations = await this.friendRepository
+        .createQueryBuilder('friend')
+        .leftJoinAndSelect('friend.user1', 'user1')
+        .leftJoinAndSelect('friend.user2', 'user2')
+        .where('(user1.id = :userId OR user2.id = :userId)', { userId })
+        .andWhere('friend.status = :status', { status: EFriendshipStatus.ACCEPTED })
+        .orderBy('friend.createAt', 'DESC')
+        .getMany();
+
+      const seen = new Set<string>();
+      const friends: FriendListItemDto[] = [];
+
+      for (const relation of relations) {
+        const friend = relation.user1?.id === userId ? relation.user2 : relation.user1;
+        if (!friend || seen.has(friend.id)) {
+          continue;
+        }
+        seen.add(friend.id);
+        friends.push(FriendListItemDto.fromEntity(friend));
+      }
+
+      return {
+        total: friends.length,
+        friends,
+      };
     }
 }
 
