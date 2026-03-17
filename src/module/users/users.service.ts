@@ -1,6 +1,6 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { UserEntity } from '../../core/entities/user.entity';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -8,12 +8,16 @@ import { PostEntity } from '../../core/entities/post.entity';
 import { FriendEntity } from '../../core/entities/friend.entity';
 import { EFriendshipStatus } from '../../core/entities/enum.entity';
 import { MeProfileDto } from './dto/me-profile.dto';
+import { AddFriendDto } from './dto/add-friend.dto';
 
 @Injectable()
 export class UserService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(FriendEntity)
+    private readonly friendRepository: Repository<FriendEntity>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async createUser(payload: CreateUserDto) {
@@ -118,4 +122,127 @@ export class UserService {
     await this.userRepository.update(user.id, { passwordHash: hashedPassword });
     return { message: 'Password updated successfully' };
   }
+
+  async addFriend(userId: string, payload: AddFriendDto) {
+    const { friendId } = payload;
+
+    if (userId === friendId) {
+      throw new ConflictException('Cannot send friend request to yourself');
+    }
+
+    return this.dataSource.transaction(async manager => {
+      const sortedUserIds = [userId, friendId].sort();
+      const lockedUsers = await manager
+        .getRepository(UserEntity)
+        .createQueryBuilder('user')
+        .where('user.id IN (:...ids)', { ids: sortedUserIds })
+        .setLock('pessimistic_write')
+        .getMany();
+
+      if (lockedUsers.length !== 2) {
+        throw new NotFoundException('User not found');
+      }
+
+      const existingRelation = await manager
+        .getRepository(FriendEntity)
+        .createQueryBuilder('friend')
+        .leftJoinAndSelect('friend.user1', 'user1')
+        .leftJoinAndSelect('friend.user2', 'user2')
+        .where('(user1.id = :userId AND user2.id = :friendId)', { userId, friendId })
+        .orWhere('(user1.id = :friendId AND user2.id = :userId)', { userId, friendId })
+        .setLock('pessimistic_write')
+        .getOne();
+
+      if (existingRelation) {
+        if (existingRelation.status === EFriendshipStatus.ACCEPTED) {
+          throw new ConflictException('Already friends');
+        }
+
+        const isCrossPending =
+          existingRelation.user1?.id === friendId && existingRelation.user2?.id === userId;
+
+        if (isCrossPending) {
+          throw new ConflictException('Incoming friend request already exists. Please accept it.');
+        }
+
+        throw new ConflictException('Friend request already exists');
+      }
+
+      const relation = manager.getRepository(FriendEntity).create({
+        user1: { id: userId } as UserEntity,
+        user2: { id: friendId } as UserEntity,
+        status: EFriendshipStatus.PENDING,
+      });
+
+      await manager.getRepository(FriendEntity).save(relation);
+
+      return {
+        success: true,
+        message: 'Friend request sent',
+        data: {
+          fromUserId: userId,
+          toUserId: friendId,
+          status: EFriendshipStatus.PENDING,
+        },
+      };
+    });
+  }
+
+  async acceptFriendRequest(userId: string, friendId: string) {
+    const relation = await this.friendRepository
+      .createQueryBuilder('friend')
+      .leftJoin('friend.user1', 'user1')
+      .leftJoin('friend.user2', 'user2')
+      .where('(user1.id = :friendId AND user2.id = :userId)', { userId, friendId })
+      .andWhere('friend.status = :status', { status: EFriendshipStatus.PENDING })
+      .getOne();
+    
+      if (!relation){
+        throw new NotFoundException('Friend request not found');
+      }
+
+      relation.status = EFriendshipStatus.ACCEPTED;
+      await this.friendRepository.save(relation);
+
+      return {
+        success: true,
+        message: 'Friend request accepted'
+      };
+    }
+
+
+    async rejectFriendRequest(userId: string, friendId: string) {
+      const relation = await this.friendRepository
+      .createQueryBuilder('friend')
+      .leftJoin('friend.user1', 'user1')
+      .leftJoin('friend.user2', 'user2')
+      .where('(user1.id = :friendId AND user2.id = :userId)', { userId, friendId })
+      .andWhere('friend.status = :status', { status: EFriendshipStatus.PENDING })
+      .getOne();
+
+      if (!relation){
+        throw new NotFoundException('Friend request not found');
+      }
+
+      await this.friendRepository.delete(relation.id);
+
+      return {
+        success: true,
+        message: 'Friend request rejected'
+      };
+    }
+
+
+    async getListAddFriendRequests(userId: string) {
+      const requests = await this.friendRepository
+        .createQueryBuilder('friend')
+        .leftJoinAndSelect('friend.user1', 'user1')
+        .leftJoinAndSelect('friend.user2', 'user2')
+        .where('user2.id = :userId', { userId })
+        .andWhere('friend.status = :status', { status: EFriendshipStatus.PENDING })
+        .getMany();
+      
+      return requests;
+    }
 }
+
