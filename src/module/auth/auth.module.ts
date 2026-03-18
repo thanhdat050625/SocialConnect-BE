@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
+import { TokenBlacklistCleanupService } from './token-blacklist-cleanup.service';
 import { UsersModule } from '../users/users.module';
 import { EmailModule } from '../email/email.module';
 import { ENV_VARS } from '../../constants/env.constants';
@@ -27,7 +28,7 @@ import { StringValue } from 'ms';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, OtpService],
+  providers: [AuthService, OtpService, TokenBlacklistCleanupService],
   exports: [AuthService, JwtModule],
 })
 export class AuthModule {}
