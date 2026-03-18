@@ -82,6 +82,13 @@ export class PostController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post(':postId/share')
+  @HttpCode(HttpStatus.OK)
+  async sharePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
+    return this.postService.sharePost(postId, req.user?.sub ?? '');
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get(':id')
   async getPost(@Param('id') id: string) {
     return this.postService.getPostById(id);

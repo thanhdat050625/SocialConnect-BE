@@ -40,6 +40,8 @@ export class CreatePostDto {
 
 export class PostResponseDto {
   id: string;
+  originalPostId?: string | null;
+  originalPost?: OriginalPostPreviewDto | null;
   userId: string;
   displayName: string;
   userAvatar: string;
@@ -58,4 +60,17 @@ export class PostResponseDto {
 export class PostMediaResponseDto {
   cdnUrl: string;
   kind: string;
+}
+
+export class OriginalPostPreviewDto {
+  id: string;
+  userId: string;
+  displayName: string;
+  userAvatar: string;
+  content: string;
+  kind: string;
+  cdnUrl: string;
+  media: PostMediaResponseDto[];
+  mediaUrls: string[];
+  createdAt: string;
 }

@@ -17,7 +17,7 @@ export class PostEntity {
   @Column({ type: 'enum', enum: EPostType, default: EPostType.REGULAR })
   type: EPostType;
 
-  @Column({ type: 'bigint', nullable: true })
+  @Column({ type: 'varchar', length: 36, nullable: true })
   originalPostId: string;
 
   @Column({ type: 'enum', enum: EPostVisibility, default: EPostVisibility.PUBLIC })

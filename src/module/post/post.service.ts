@@ -11,7 +11,12 @@ import { PostEntity } from '../../core/entities/post.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
 import { CommentResponseDto } from './dto/comment.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto, PostMediaResponseDto, PostResponseDto } from './dto/post.dto';
+import {
+  CreatePostDto,
+  OriginalPostPreviewDto,
+  PostMediaResponseDto,
+  PostResponseDto,
+} from './dto/post.dto';
 
 @Injectable()
 export class PostService {
@@ -99,7 +104,8 @@ export class PostService {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
 
-      return this.toPostResponse(post);
+      const originalPostsMap = await this.loadOriginalPosts([post]);
+      return this.toPostResponse(post, false, originalPostsMap);
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_POST_FAILED', 'Failed to retrieve post');
     }
@@ -110,7 +116,8 @@ export class PostService {
       const queryBuilder = this.createBasePostQuery().take(this.normalizeLimit(limit));
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      return posts.map(post => this.toPostResponse(post));
+      const originalPostsMap = await this.loadOriginalPosts(posts);
+      return posts.map(post => this.toPostResponse(post, false, originalPostsMap));
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_NEWS_FEED_FAILED', 'Failed to retrieve news feed');
     }
@@ -124,7 +131,8 @@ export class PostService {
 
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      return posts.map(post => this.toPostResponse(post));
+      const originalPostsMap = await this.loadOriginalPosts(posts);
+      return posts.map(post => this.toPostResponse(post, false, originalPostsMap));
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_POSTS_BY_USER_ID_FAILED', 'Failed to retrieve posts');
     }
@@ -143,7 +151,8 @@ export class PostService {
 
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      return posts.map(post => this.toPostResponse(post));
+      const originalPostsMap = await this.loadOriginalPosts(posts);
+      return posts.map(post => this.toPostResponse(post, false, originalPostsMap));
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_SAVED_POSTS_FAILED', 'Failed to retrieve saved posts');
     }
@@ -194,7 +203,8 @@ export class PostService {
 
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      return posts.map(post => this.toPostResponse(post, true));
+      const originalPostsMap = await this.loadOriginalPosts(posts);
+      return posts.map(post => this.toPostResponse(post, true, originalPostsMap));
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_VIDEOS_FAILED', 'Failed to retrieve videos');
     }
@@ -342,6 +352,54 @@ export class PostService {
     }
   }
 
+  async sharePost(postId: string, userId: string): Promise<{ postId: string }> {
+    try {
+      if (!userId) {
+        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+      }
+
+      const originalPost = await this.postRepository.findOne({
+        where: { id: postId },
+        relations: ['attachments', 'attachments.media'],
+      });
+      if (!originalPost) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+
+      const sharedPost = this.postRepository.create({
+        content: originalPost.content,
+        type: EPostType.SHARED,
+        originalPostId: originalPost.id,
+        visibility: originalPost.visibility,
+        author: { id: userId },
+      });
+      const savedSharedPost = await this.postRepository.save(sharedPost);
+
+      const originalAttachments = [...(originalPost.attachments ?? [])].sort(
+        (a, b) => a.sortOrder - b.sortOrder,
+      );
+      if (originalAttachments.length > 0) {
+        const newAttachments = originalAttachments.map((attachment, index) =>
+          this.postAttachmentRepository.create({
+            post: savedSharedPost,
+            media: attachment.media,
+            sortOrder: index,
+          }),
+        );
+        await this.postAttachmentRepository.save(newAttachments);
+      }
+
+      await this.postRepository.update(
+        { id: originalPost.id },
+        { shareCount: (originalPost.shareCount ?? 0) + 1 },
+      );
+
+      return { postId: savedSharedPost.id };
+    } catch (error) {
+      this.rethrowOrWrap(error, 'SHARE_POST_FAILED', 'Failed to share post');
+    }
+  }
+
   private createBasePostQuery(): SelectQueryBuilder<PostEntity> {
     return this.postRepository
       .createQueryBuilder('post')
@@ -429,7 +487,27 @@ export class PostService {
       .toLowerCase();
   }
 
-  private toPostResponse(post: PostEntity, preferVideo = false): PostResponseDto {
+  private async loadOriginalPosts(posts: PostEntity[]): Promise<Map<string, PostEntity>> {
+    const originalPostIds = [...new Set(posts.map(post => post.originalPostId).filter((id): id is string => Boolean(id)))];
+    if (originalPostIds.length === 0) {
+      return new Map<string, PostEntity>();
+    }
+
+    const originalPosts = await this.postRepository
+      .createQueryBuilder('post')
+      .leftJoinAndSelect('post.author', 'author')
+      .leftJoinAndSelect('post.attachments', 'attachments')
+      .leftJoinAndSelect('attachments.media', 'media')
+      .where('post.id IN (:...originalPostIds)', { originalPostIds })
+      .getMany();
+
+    return new Map(originalPosts.map(originalPost => [originalPost.id, originalPost]));
+  }
+
+  private mapPostMedia(
+    post: PostEntity,
+    preferVideo = false,
+  ): { media: PostMediaResponseDto[]; firstMedia: PostMediaResponseDto | undefined } {
     const sortedAttachments = [...(post.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
     const mappedMedia: PostMediaResponseDto[] = sortedAttachments
       .map(attachment => attachment.media)
@@ -447,8 +525,11 @@ export class PostService {
         ]
       : mappedMedia;
 
-    const firstMedia = orderedMedia[0];
-    const mediaKind = firstMedia?.kind ?? 'TEXT';
+    return { media: orderedMedia, firstMedia: orderedMedia[0] };
+  }
+
+  private toOriginalPostPreview(post: PostEntity): OriginalPostPreviewDto {
+    const { media, firstMedia } = this.mapPostMedia(post);
 
     return {
       id: post.id,
@@ -456,15 +537,42 @@ export class PostService {
       displayName: post.author.displayName?.trim() || post.author.username,
       userAvatar: post.author.avatarUrl ?? '',
       content: post.content,
+      kind: firstMedia?.kind ?? 'TEXT',
+      cdnUrl: firstMedia?.cdnUrl ?? '',
+      media,
+      mediaUrls: media.map(item => item.cdnUrl),
+      createdAt: post.createdAt.toISOString(),
+    };
+  }
+
+  private toPostResponse(
+    post: PostEntity,
+    preferVideo = false,
+    originalPostsMap?: Map<string, PostEntity>,
+  ): PostResponseDto {
+    const { media, firstMedia } = this.mapPostMedia(post, preferVideo);
+    const originalPost =
+      post.originalPostId && originalPostsMap?.has(post.originalPostId)
+        ? this.toOriginalPostPreview(originalPostsMap.get(post.originalPostId)!)
+        : null;
+
+    return {
+      id: post.id,
+      originalPostId: post.originalPostId ?? null,
+      originalPost,
+      userId: post.author.id,
+      displayName: post.author.displayName?.trim() || post.author.username,
+      userAvatar: post.author.avatarUrl ?? '',
+      content: post.content,
       type: post.type,
-      kind: mediaKind,
+      kind: firstMedia?.kind ?? 'TEXT',
       createdAt: post.createdAt.toISOString(),
       likeCount: post.likeCount,
       commentCount: post.commentCount,
       shareCount: post.shareCount,
       cdnUrl: firstMedia?.cdnUrl ?? '',
-      media: orderedMedia,
-      mediaUrls: orderedMedia.map(item => item.cdnUrl),
+      media,
+      mediaUrls: media.map(item => item.cdnUrl),
     };
   }
 
