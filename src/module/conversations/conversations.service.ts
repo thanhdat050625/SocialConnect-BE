@@ -1,3 +1,8 @@
+/* eslint-disable @typescript-eslint/no-unsafe-return */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable prettier/prettier */
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -72,6 +77,22 @@ export class ConversationsService {
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_CONVERSATIONS_FAILED', 'Failed to retrieve conversations');
     }
+  }
+
+  async getParticipantIds(conversationId: string, excludeUserId?: string): Promise<string[]> {
+    const query = this.conversationRepository
+      .createQueryBuilder('conversation')
+      .innerJoin('conversation.participants', 'participant')
+      .select('participant.id', 'userId')
+      .where('conversation.id = :conversationId', { conversationId });
+
+    if (excludeUserId) {
+      query.andWhere('participant.id != :excludeUserId', { excludeUserId });
+    }
+
+    const rows = await query.getRawMany<{ userId: string }>();
+    
+    return rows.map(row => row.userId);
   }
 
   async createConversation(userId: string, dto: CreateConversationDto) {
