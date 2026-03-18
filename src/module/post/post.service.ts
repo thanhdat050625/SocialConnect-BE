@@ -6,6 +6,7 @@ import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
 import { PostCommentEntity } from '../../core/entities/post-comment.entity';
 import { PostLikeEntity } from '../../core/entities/post-like.entity';
+import { PostSaveEntity } from '../../core/entities/post-save.entity';
 import { PostEntity } from '../../core/entities/post.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
 import { CommentResponseDto } from './dto/comment.dto';
@@ -25,6 +26,8 @@ export class PostService {
     private readonly postCommentRepository: Repository<PostCommentEntity>,
     @InjectRepository(PostLikeEntity)
     private readonly postLikeRepository: Repository<PostLikeEntity>,
+    @InjectRepository(PostSaveEntity)
+    private readonly postSaveRepository: Repository<PostSaveEntity>,
     @InjectRepository(MediaObjectEntity)
     private readonly mediaObjectRepository: Repository<MediaObjectEntity>,
   ) {}
@@ -124,6 +127,25 @@ export class PostService {
       return posts.map(post => this.toPostResponse(post));
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_POSTS_BY_USER_ID_FAILED', 'Failed to retrieve posts');
+    }
+  }
+
+  async getSavedPosts(userId: string, after?: string, limit?: number): Promise<PostResponseDto[]> {
+    try {
+      if (!userId) {
+        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+      }
+
+      const queryBuilder = this.createBasePostQuery()
+        .innerJoin('post.saves', 'save')
+        .where('save.userId = :userId', { userId })
+        .take(this.normalizeLimit(limit));
+
+      await this.applyAfterCursor(queryBuilder, after);
+      const posts = await queryBuilder.getMany();
+      return posts.map(post => this.toPostResponse(post));
+    } catch (error) {
+      this.rethrowOrWrap(error, 'GET_SAVED_POSTS_FAILED', 'Failed to retrieve saved posts');
     }
   }
 
@@ -283,6 +305,40 @@ export class PostService {
       );
     } catch (error) {
       this.rethrowOrWrap(error, 'TOGGLE_LIKE_FAILED', 'Failed to like post');
+    }
+  }
+
+  async toggleSave(postId: string, userId: string): Promise<{ saved: boolean }> {
+    try {
+      if (!userId) {
+        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+      }
+
+      const post = await this.postRepository.findOne({ where: { id: postId } });
+      if (!post) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+
+      const existingSave = await this.postSaveRepository.findOne({
+        where: {
+          post: { id: postId },
+          user: { id: userId },
+        },
+      });
+
+      if (existingSave) {
+        await this.postSaveRepository.delete(existingSave.id);
+        return { saved: false };
+      }
+
+      const newSave = this.postSaveRepository.create({
+        post: { id: postId },
+        user: { id: userId },
+      });
+      await this.postSaveRepository.save(newSave);
+      return { saved: true };
+    } catch (error) {
+      this.rethrowOrWrap(error, 'TOGGLE_SAVE_FAILED', 'Failed to save post');
     }
   }
 

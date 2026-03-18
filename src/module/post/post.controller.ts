@@ -37,6 +37,16 @@ export class PostController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('saved')
+  async getSavedPosts(
+    @Req() req: JwtRequest,
+    @Query('after') after?: string,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
+  ) {
+    return this.postService.getSavedPosts(req.user?.sub ?? '', after, limit);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get(':postId/comments')
   async getPostComments(
     @Param('postId') postId: string,
@@ -62,6 +72,13 @@ export class PostController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async likePost(@Param('postId') postId: string, @Req() req: JwtRequest): Promise<void> {
     await this.postService.toggleLike(postId, req.user?.sub ?? '');
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':postId/save')
+  @HttpCode(HttpStatus.OK)
+  async savePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
+    return this.postService.toggleSave(postId, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
