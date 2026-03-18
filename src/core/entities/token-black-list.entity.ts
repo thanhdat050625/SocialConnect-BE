@@ -1,4 +1,4 @@
-import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('token_blacklist')
 export class TokenBlacklistEntity {
@@ -7,7 +7,4 @@ export class TokenBlacklistEntity {
 
   @Column({ type: 'text' })
   token: string;
-
-  @CreateDateColumn()
-  createdAt: Date;
 }

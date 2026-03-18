@@ -19,8 +19,8 @@ export class TokenBlacklistCleanupService implements OnModuleInit {
     await this.cleanupExpiredTokens('startup');
   }
 
-  @Cron(CronExpression.EVERY_2_HOURS)
-  async handleEvery2Hours(): Promise<void> {
+  @Cron(CronExpression.EVERY_6_HOURS)
+  async handleEvery6Hours(): Promise<void> {
     await this.cleanupExpiredTokens('schedule');
   }
 
