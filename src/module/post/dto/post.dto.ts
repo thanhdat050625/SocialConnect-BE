@@ -51,4 +51,11 @@ export class PostResponseDto {
   commentCount: number;
   shareCount: number;
   cdnUrl: string;
+  media: PostMediaResponseDto[];
+  mediaUrls: string[];
+}
+
+export class PostMediaResponseDto {
+  cdnUrl: string;
+  kind: string;
 }

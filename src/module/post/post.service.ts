@@ -10,7 +10,7 @@ import { PostEntity } from '../../core/entities/post.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
 import { CommentResponseDto } from './dto/comment.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto, PostResponseDto } from './dto/post.dto';
+import { CreatePostDto, PostMediaResponseDto, PostResponseDto } from './dto/post.dto';
 
 @Injectable()
 export class PostService {
@@ -375,10 +375,25 @@ export class PostService {
 
   private toPostResponse(post: PostEntity, preferVideo = false): PostResponseDto {
     const sortedAttachments = [...(post.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
-    const firstVideoMedia =
-      sortedAttachments.find(attachment => attachment.media?.resourceType?.toLowerCase?.() === 'video')?.media;
-    const firstMedia = preferVideo ? (firstVideoMedia ?? sortedAttachments[0]?.media) : sortedAttachments[0]?.media;
-    const mediaKind = firstMedia?.resourceType?.toUpperCase() ?? 'TEXT';
+    const mappedMedia: PostMediaResponseDto[] = sortedAttachments
+      .map(attachment => attachment.media)
+      .filter((media): media is MediaObjectEntity => Boolean(media))
+      .map(media => ({
+        cdnUrl: media.secureUrl ?? '',
+        kind: media.resourceType?.toUpperCase?.() ?? 'IMAGE',
+      }))
+      .filter(item => item.cdnUrl);
+
+    const orderedMedia = preferVideo
+      ? [
+          ...mappedMedia.filter(item => item.kind === 'VIDEO'),
+          ...mappedMedia.filter(item => item.kind !== 'VIDEO'),
+        ]
+      : mappedMedia;
+
+    const firstMedia = orderedMedia[0];
+    const mediaKind = firstMedia?.kind ?? 'TEXT';
+
     return {
       id: post.id,
       userId: post.author.id,
@@ -391,7 +406,9 @@ export class PostService {
       likeCount: post.likeCount,
       commentCount: post.commentCount,
       shareCount: post.shareCount,
-      cdnUrl: firstMedia?.secureUrl ?? '',
+      cdnUrl: firstMedia?.cdnUrl ?? '',
+      media: orderedMedia,
+      mediaUrls: orderedMedia.map(item => item.cdnUrl),
     };
   }
 
