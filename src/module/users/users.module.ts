@@ -8,7 +8,7 @@ import { FriendEntity } from '../../core/entities/friend.entity';
 @Module({
   imports: [TypeOrmModule.forFeature([UserEntity, FriendEntity])],
   controllers: [UsersController],
-  providers: [UserService],
-  exports: [UserService],
+  providers: [UserService, UserEntity],
+  exports: [UserService, UserEntity],
 })
 export class UsersModule {}

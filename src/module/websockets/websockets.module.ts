@@ -5,9 +5,16 @@ import { UsersModule } from '../users/users.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { MessagesModule } from '../messages/messages.module';
 import { AuthModule } from '../auth/auth.module';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { UserEntity } from 'src/core/entities/user.entity';
 
 @Module({
-  imports: [UsersModule, ConversationsModule, MessagesModule, AuthModule],
+  imports: [
+    UsersModule,
+    TypeOrmModule.forFeature([UserEntity]),
+    ConversationsModule, 
+    MessagesModule, 
+    AuthModule],
   providers: [ChatGateway, WebsocketsService],
 })
 export class WebsocketsModule {}

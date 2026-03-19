@@ -40,6 +40,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   // Connect websocket
   async handleConnection(client: Socket) {
+    console.log(`[WebSocket] Có thiết bị đang cố kết nối: ${client.id}`);
     try {
       // Checktoken
       const token =
@@ -56,7 +57,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       await this.websocketsService.handleUserOnline(userId, client.id);
       console.log(`${userId} đã online`);
-      console.log(`${client.id} đã online`);
 
       // Emit event
       client.emit('connected', { success: true, userId: userId });

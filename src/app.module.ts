@@ -30,10 +30,12 @@ import { MessagesModule } from './module/messages/messages.module';
 import { PostModule } from './module/post/post.module';
 import { SearchModule } from './module/search/search.module';
 import { UsersModule } from './module/users/users.module';
+import { WebsocketsModule } from './module/websockets/websockets.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    WebsocketsModule,
     AuthModule,
     ConversationsModule,
     MessagesModule,
