@@ -141,15 +141,23 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       senderId,
     );
 
-    receiverIds.forEach((receiverId) => {
+    for (const receiverId of receiverIds) {
       const socketId = this.websocketsService.getSocketId(receiverId);
       if (socketId) {
-        this.server.to(socketId).emit('new_message', savedMessage);
+        const updatedConversation = await this.conversationsService.getConversationById(
+          payload.conversationId, 
+          receiverId
+        );
+        this.server.to(socketId).emit('new_message', {
+          conversationId: payload.conversationId,
+          message: savedMessage,
+          conversation: updatedConversation
+        });
       } else {
-        // Nếu user tắt app -> Gọi Firebase Push Notification (FCM) ở đây
         // this.fcmService.sendNotification(receiverId, ...);
       }
-    });
+    };
+    
     client.emit('message_sent_success', {
       temporaryId: payload.temporaryId,
       message: savedMessage,

@@ -84,6 +84,65 @@ export class ConversationsService {
     }
   }
 
+  async getConversationById(conversationId: string, userId: string) {
+    try {
+      const conversation = await this.conversationRepository
+        .createQueryBuilder('conversation')
+        .leftJoinAndSelect('conversation.participants', 'participant')
+        .leftJoinAndSelect('participant.user', 'participantUser')
+        .innerJoin('conversation.participants', 'self', 'self.userId = :userId AND self.conversationId = :conversationId', { userId, conversationId })
+        .where('conversation.id = :conversationId', { conversationId })
+        .getOne();
+
+      if (!conversation) {
+        return null;
+      }
+
+      let lastMessage: MessageEntity | null = null; 
+      if (conversation.lastMessageId) {
+        lastMessage = await this.messageRepository.findOne({
+          where: { id: conversation.lastMessageId },
+          relations: ['sender', 'attachments', 'attachments.media'],
+        });
+      }
+
+      const selfParticipant = conversation.participants.find(
+        (participant) => participant.userId === userId,
+      );
+
+      return {
+        id: conversation.id,
+        createAt: conversation.createAt,
+        updateAt: conversation.updateAt,
+        unreadCount: selfParticipant?.unreadCount ?? 0,
+        participants: conversation.participants.map(participant => ({
+          id: participant.user.id,
+          displayName: participant.user.displayName?.trim() || participant.user.username,
+          username: participant.user.username,
+          avatarUrl: participant.user.avatarUrl ?? null,
+          isOnline: Boolean(participant.user.isOnline),
+          unreadCount: participant.unreadCount,
+        })),
+        lastMessage: lastMessage
+          ? {
+              id: lastMessage.id,
+              type: lastMessage.type,
+              text: lastMessage.isRecall ? '' : lastMessage.text ?? '',
+              isRecall: lastMessage.isRecall,
+              createAt: lastMessage.createAt,
+              sender: {
+                id: lastMessage.sender.id,
+                displayName: lastMessage.sender.displayName?.trim() || lastMessage.sender.username,
+                avatarUrl: lastMessage.sender.avatarUrl ?? null,
+              },
+            }
+          : null,
+      };
+    } catch (error) {
+      this.rethrowOrWrap(error, 'GET_CONVERSATION_BY_ID_FAILED', 'Failed to retrieve conversation by ID');
+    }
+  }
+
   async getParticipantIds(conversationId: string, excludeUserId?: string): Promise<string[]> {
     const query = this.conversationParticipantRepository
       .createQueryBuilder('participant')
