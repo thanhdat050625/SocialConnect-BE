@@ -185,5 +185,25 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  
+  @SubscribeMessage('mark_read')
+  async handleMarkRead(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { conversationId: string },
+  ) {
+    try {
+      const { conversationId } = payload;
+      
+      // const userId = client.data?.userId; 
+      const userId = this.websocketsService.getUserIdBySocketId(client.id)
+      if (!userId) return;
+
+      if (userId && conversationId) {
+        await this.conversationsService.resetUnreadCount(conversationId, userId);
+        
+        console.log(`[WebSocket] User ${userId} đã đọc tin nhắn trong box ${conversationId}`);
+      }
+    } catch (error) {
+      console.error('[WebSocket] Lỗi khi xử lý mark_read:', error);
+    }
+  }
 }

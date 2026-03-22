@@ -5,6 +5,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BlockEntity } from './core/entities/block.entity';
+import { ConversationParticipantEntity } from './core/entities/conversation-participant.entity';
 import { ConversationEntity } from './core/entities/conversation.entity';
 import { FriendEntity } from './core/entities/friend.entity';
 import { MediaObjectEntity } from './core/entities/media-object.entity';
@@ -74,6 +75,7 @@ import { WebsocketsModule } from './module/websockets/websockets.module';
           ReportEntity,
           NotificationEntity,
           ConversationEntity,
+          ConversationParticipantEntity,
           MessageEntity,
           MessageAttachmentEntity,
           MediaObjectEntity,

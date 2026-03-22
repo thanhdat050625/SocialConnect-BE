@@ -51,4 +51,11 @@ export class WebsocketsService {
   async getOnlineUsers(): Promise<string[] | null> {
     return Array.from(this.connectedUsers.keys());
   }
+
+  getUserIdBySocketId(socketId: string): string | null {
+    for (const [userId, sId] of this.connectedUsers.entries()) {
+      if (sId === socketId) return userId;
+    }
+    return null;
+  }
 }

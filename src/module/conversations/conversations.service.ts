@@ -258,4 +258,16 @@ export class ConversationsService {
     this.logger.error(code, stack);
     throw new CustomException(HttpStatus.INTERNAL_SERVER_ERROR, code, message);
   }
+
+  async resetUnreadCount(conversationId: string, userId: string): Promise<void> {
+    try {
+      await this.conversationParticipantRepository.update(
+        { conversationId, userId },
+        { unreadCount: 0 }
+      );
+    } catch (error) {
+      console.error('Lỗi khi reset unreadCount:', error);
+      throw error;
+    }
+  }
 }
