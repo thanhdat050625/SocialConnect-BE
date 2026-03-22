@@ -67,7 +67,7 @@ export class MessagesService {
         await this.messageAttachmentRepository.save(attachments);
       }
 
-      await this.conversationsService.markLastMessage(dto.conversationId, savedMessage.id);
+      await this.conversationsService.markLastMessage(dto.conversationId, savedMessage.id, userId);
 
       const fullMessage = await this.messageRepository.findOne({
         where: { id: savedMessage.id },

@@ -91,6 +91,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { conversationId: string; isTyping: boolean },
   ) {
+    if (payload.isTyping)
+      console.log(client.id + ' dang typing')
+    else
+      console.log(client.id + ' dừng typing')
+      
     const senderId = client.data.userId;
     // eslint-disable-next-line prettier/prettier
     const receiverIds = await this.conversationsService.getParticipantIds(payload.conversationId, senderId);
@@ -179,4 +184,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       });
     }
   }
+
+  
 }
