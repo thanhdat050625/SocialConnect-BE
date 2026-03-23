@@ -221,7 +221,7 @@ export class MessagesService {
       media: sortedAttachments.map(attachment => ({
         publicId: attachment.media.publicId,
         secureUrl: attachment.media.secureUrl,
-        type: attachment.media.resourceType?.toUpperCase() ?? 'MEDIA',
+        type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
       })),
     };
   }
