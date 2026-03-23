@@ -41,6 +41,7 @@ export class MessagesService {
         type,
         text: text || null,
         replyToMessageId: dto.replyToMessageId ?? null,
+        isRead: false,
       });
       message.sender = { id: userId } as UserEntity;
       message.conversation = { id: dto.conversationId } as ConversationEntity;
@@ -184,6 +185,24 @@ export class MessagesService {
     }
   }
 
+  async markMessagesAsRead(conversationId: string, currentUserId: string) {
+    try {
+      // Đánh dấu tất cả các tin nhắn của ĐỐI PHƯƠNG trong conversation này là đã đọc
+      const updateResult = await this.messageRepository
+        .createQueryBuilder()
+        .update(MessageEntity)
+        .set({ isRead: true })
+        .where('conversationId = :conversationId', { conversationId })
+        .andWhere('senderId != :currentUserId', { currentUserId })
+        .andWhere('isRead = false')
+        .execute();
+
+      return updateResult.affected ?? 0;
+    } catch (error) {
+      this.rethrowOrWrap(error, 'MARK_READ_FAILED', 'Failed to mark messages as read');
+    }
+  }
+
   private toMessageResponse(message: MessageEntity) {
     const sortedAttachments = [...(message.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
     return {
@@ -191,6 +210,7 @@ export class MessagesService {
       type: message.type,
       text: message.isRecall ? '' : message.text ?? '',
       isRecall: message.isRecall,
+      isRead: message.isRead,
       createAt: message.createAt.toISOString(),
       replyToMessageId: message.replyToMessageId ?? null,
       sender: {
