@@ -92,6 +92,60 @@ export class UserService {
     };
   }
 
+  async getOtherUserProfileById(targetUserId: string, currentUserId: string) {
+    const user = await this.userRepository.findOne({ where: { id: targetUserId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const [postCount, friendCount] = await Promise.all([
+      this.userRepository.manager
+        .createQueryBuilder(PostEntity, 'post')
+        .leftJoin('post.author', 'author')
+        .where('author.id = :userId', { userId: targetUserId })
+        .getCount(),
+      this.userRepository.manager
+        .createQueryBuilder(FriendEntity, 'friend')
+        .leftJoin('friend.user1', 'user1')
+        .leftJoin('friend.user2', 'user2')
+        .where('(user1.id = :userId OR user2.id = :userId)', { userId: targetUserId })
+        .andWhere('friend.status = :status', { status: EFriendshipStatus.ACCEPTED })
+        .getCount(),
+    ]);
+
+    let friendshipStatus: 'NONE' | 'FRIEND' | 'REQUEST_SENT' | 'REQUEST_RECEIVED' = 'NONE';
+    if (targetUserId !== currentUserId) {
+      const relation = await this.friendRepository
+        .createQueryBuilder('friend')
+        .leftJoinAndSelect('friend.user1', 'user1')
+        .leftJoinAndSelect('friend.user2', 'user2')
+        .where('(user1.id = :currentUserId AND user2.id = :targetUserId)', { currentUserId, targetUserId })
+        .orWhere('(user1.id = :targetUserId AND user2.id = :currentUserId)', { currentUserId, targetUserId })
+        .getOne();
+
+      if (relation) {
+        if (relation.status === EFriendshipStatus.ACCEPTED) {
+          friendshipStatus = 'FRIEND';
+        } else if (relation.status === EFriendshipStatus.PENDING) {
+          friendshipStatus = relation.user1?.id === currentUserId ? 'REQUEST_SENT' : 'REQUEST_RECEIVED';
+        }
+      }
+    }
+
+    return {
+      id: user.id,
+      displayName: user.displayName?.trim() || user.username,
+      username: user.username,
+      email: user.email,
+      phone: user.phone ?? '',
+      role: user.role,
+      isOnline: Boolean(user.isOnline),
+      postCount,
+      friendCount,
+      caption: user.caption ?? null,
+      avatarUrl: user.avatarUrl ?? null,
+      friendshipStatus,
+    };
+  }
+
   async getUserByEmail(email: string) {
     return this.userRepository.findOne({ where: { email } });
   }
