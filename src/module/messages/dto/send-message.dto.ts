@@ -21,4 +21,7 @@ export class SendMessageDto {
   @IsOptional()
   @IsString()
   replyToMessageId?: string;
+
+  @IsString()
+  temporaryId?: string;
 }

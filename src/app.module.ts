@@ -5,6 +5,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BlockEntity } from './core/entities/block.entity';
+import { ConversationParticipantEntity } from './core/entities/conversation-participant.entity';
 import { ConversationEntity } from './core/entities/conversation.entity';
 import { FriendEntity } from './core/entities/friend.entity';
 import { MediaObjectEntity } from './core/entities/media-object.entity';
@@ -30,10 +31,12 @@ import { MessagesModule } from './module/messages/messages.module';
 import { PostModule } from './module/post/post.module';
 import { SearchModule } from './module/search/search.module';
 import { UsersModule } from './module/users/users.module';
+import { WebsocketsModule } from './module/websockets/websockets.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    WebsocketsModule,
     AuthModule,
     ConversationsModule,
     MessagesModule,
@@ -72,6 +75,7 @@ import { UsersModule } from './module/users/users.module';
           ReportEntity,
           NotificationEntity,
           ConversationEntity,
+          ConversationParticipantEntity,
           MessageEntity,
           MessageAttachmentEntity,
           MediaObjectEntity,

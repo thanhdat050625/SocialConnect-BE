@@ -22,6 +22,8 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new LoggingInterceptor());
-  await app.listen(Number(process.env[ENV_VARS.PORT] ?? 3000));
+  // await app.listen(Number(process.env[ENV_VARS.PORT] ?? 3000));
+  // await app.listen(Number(process.env[ENV_VARS.PORT]) || 3000, '0.0.0.0');
+  await app.listen(Number(process.env[ENV_VARS.PORT]) || 3000, '0.0.0.0');
 }
 bootstrap();
