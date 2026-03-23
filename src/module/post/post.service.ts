@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
-import { EPostType, EPostVisibility } from '../../core/entities/enum.entity';
+import { EMediaType, EPostType, EPostVisibility } from '../../core/entities/enum.entity';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
 import { PostCommentEntity } from '../../core/entities/post-comment.entity';
@@ -210,6 +210,27 @@ export class PostService {
     }
   }
 
+  private async ensureVideoPost(postId: string, userId: string): Promise<void> {
+    if (!userId) {
+      throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+    }
+
+    const post = await this.postRepository.findOne({
+      where: { id: postId },
+      relations: ['attachments', 'attachments.media'],
+    });
+    if (!post) {
+      throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+    }
+
+    const hasVideo = (post.attachments ?? []).some(
+      att => att.media?.resourceType?.toUpperCase() === EMediaType.VIDEO,
+    );
+    if (!hasVideo) {
+      throw new CustomException(HttpStatus.BAD_REQUEST, 'NOT_A_VIDEO_POST', 'Post is not a video');
+    }
+  }
+
   async createComment(postId: string, userId: string, dto: CreateCommentDto): Promise<void> {
     try {
       if (!userId) {
@@ -277,6 +298,16 @@ export class PostService {
     }
   }
 
+  async createVideoComment(postId: string, userId: string, dto: CreateCommentDto): Promise<void> {
+    try {
+      await this.ensureVideoPost(postId, userId);
+
+      await this.createComment(postId, userId, dto);
+    } catch (error) {
+      this.rethrowOrWrap(error, 'CREATE_VIDEO_COMMENT_FAILED', 'Failed to create video comment');
+    }
+  }
+
   async toggleLike(postId: string, userId: string): Promise<void> {
     try {
       if (!userId) {
@@ -318,6 +349,16 @@ export class PostService {
     }
   }
 
+  async toggleLikeVideo(postId: string, userId: string): Promise<void> {
+    try {
+      await this.ensureVideoPost(postId, userId);
+
+      await this.toggleLike(postId, userId);
+    } catch (error) {
+      this.rethrowOrWrap(error, 'TOGGLE_LIKE_VIDEO_FAILED', 'Failed to like video');
+    }
+  }
+
   async toggleSave(postId: string, userId: string): Promise<{ saved: boolean }> {
     try {
       if (!userId) {
@@ -349,6 +390,16 @@ export class PostService {
       return { saved: true };
     } catch (error) {
       this.rethrowOrWrap(error, 'TOGGLE_SAVE_FAILED', 'Failed to save post');
+    }
+  }
+
+
+  async toggleSaveVideo(postId: string, userId: string): Promise<{ saved: boolean }> {
+    try {
+      await this.ensureVideoPost(postId, userId);
+      return this.toggleSave(postId, userId);
+    } catch (error) {
+      this.rethrowOrWrap(error, 'TOGGLE_SAVE_VIDEO_FAILED', 'Failed to save video');
     }
   }
 
@@ -399,6 +450,16 @@ export class PostService {
       this.rethrowOrWrap(error, 'SHARE_POST_FAILED', 'Failed to share post');
     }
   }
+
+  async shareVideo(postId: string, userId: string): Promise<{ postId: string }> {
+    try {
+      await this.ensureVideoPost(postId, userId);
+      return this.sharePost(postId, userId);
+    } catch (error) {
+      this.rethrowOrWrap(error, 'SHARE_VIDEO_FAILED', 'Failed to share video');
+    }
+  }
+
 
   private createBasePostQuery(): SelectQueryBuilder<PostEntity> {
     return this.postRepository
