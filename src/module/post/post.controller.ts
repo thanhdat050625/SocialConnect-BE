@@ -1,11 +1,13 @@
-import { Body, Controller, DefaultValuePipe, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreatePostDto } from './dto/post.dto';
-import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
+import { EUserRole } from '../../core/entities/enum.entity';
+import { JwtAuthGuard, RolesGuard } from '../../core/security/jwt/jwt-auth.guard';
+import { Roles } from '../../core/security/jwt/roles.decorator';
 import { PostService } from './post.service';
 
-type JwtRequest = Request & { user?: { sub?: string } };
+type JwtRequest = Request & { user?: { sub?: string; role?: EUserRole } };
 
 @Controller('posts')
 export class PostController {
@@ -20,20 +22,28 @@ export class PostController {
   @UseGuards(JwtAuthGuard)
   @Get('newsfeed')
   async getNewsFeed(
+    @Req() req: JwtRequest,
     @Query('after') after?: string,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
+    @Query('includeHidden') includeHidden?: string,
   ) {
-    return this.postService.getNewsFeed(after, limit);
+    const canViewHidden =
+      includeHidden === 'true' && req.user?.role === EUserRole.ADMIN;
+    return this.postService.getNewsFeed(after, limit, canViewHidden);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('user/:userId')
   async getPostsByUser(
+    @Req() req: JwtRequest,
     @Param('userId') userId: string,
     @Query('after') after?: string,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
+    @Query('includeHidden') includeHidden?: string,
   ) {
-    return this.postService.getPostsByUserId(userId, after, limit);
+    const canViewHidden =
+      includeHidden === 'true' && req.user?.role === EUserRole.ADMIN;
+    return this.postService.getPostsByUserId(userId, after, limit, canViewHidden);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -86,6 +96,27 @@ export class PostController {
   @HttpCode(HttpStatus.OK)
   async sharePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
     return this.postService.sharePost(postId, req.user?.sub ?? '');
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(EUserRole.ADMIN)
+  @Patch('admin/:postId/hide')
+  async hidePostByAdmin(@Param('postId') postId: string) {
+    return this.postService.hidePostByAdmin(postId);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(EUserRole.ADMIN)
+  @Patch('admin/:postId/show')
+  async showPostByAdmin(@Param('postId') postId: string) {
+    return this.postService.showPostByAdmin(postId);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(EUserRole.ADMIN)
+  @Delete('admin/:postId')
+  async deletePostByAdmin(@Param('postId') postId: string) {
+    return this.postService.deletePostByAdmin(postId);
   }
 
   @UseGuards(JwtAuthGuard)

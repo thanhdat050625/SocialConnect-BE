@@ -72,7 +72,10 @@ export class SearchService {
       if (scope === SearchScope.ALL || scope === SearchScope.POST) {
         const postCountQuery = this.postRepository
           .createQueryBuilder('post')
-          .where('LOWER(COALESCE(post.content, \'\')) LIKE :keyword', { keyword: lowerKeyword });
+          .leftJoin('post.author', 'author')
+          .where('LOWER(COALESCE(post.content, \'\')) LIKE :keyword', { keyword: lowerKeyword })
+          .andWhere('author.isBlock = :authorVisible', { authorVisible: false })
+          .andWhere('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false });
 
         totalPosts = await postCountQuery.getCount();
 
@@ -82,6 +85,8 @@ export class SearchService {
           .leftJoinAndSelect('post.attachments', 'attachments')
           .leftJoinAndSelect('attachments.media', 'media')
           .where('LOWER(COALESCE(post.content, \'\')) LIKE :keyword', { keyword: lowerKeyword })
+          .andWhere('author.isBlock = :authorVisible', { authorVisible: false })
+          .andWhere('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false })
           .orderBy('post.createdAt', 'DESC')
           .addOrderBy('post.id', 'DESC')
           .take(limitPosts);

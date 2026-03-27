@@ -53,6 +53,7 @@ export class PostResponseDto {
   commentCount: number;
   shareCount: number;
   cdnUrl: string;
+  isHiddenByAdmin: boolean;
   media: PostMediaResponseDto[];
   mediaUrls: string[];
 }

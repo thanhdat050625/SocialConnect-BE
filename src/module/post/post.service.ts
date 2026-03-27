@@ -100,7 +100,7 @@ export class PostService {
         where: { id: postId },
         relations: ['author', 'attachments', 'attachments.media'],
       });
-      if (!post) {
+      if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
 
@@ -111,9 +111,16 @@ export class PostService {
     }
   }
 
-  async getNewsFeed(after?: string, limit?: number): Promise<PostResponseDto[]> {
+  async getNewsFeed(
+    after?: string,
+    limit?: number,
+    includeHiddenForAdmin = false,
+  ): Promise<PostResponseDto[]> {
     try {
-      const queryBuilder = this.createBasePostQuery().take(this.normalizeLimit(limit));
+      const queryBuilder = this.createBasePostQuery({
+        includeHiddenByAdmin: includeHiddenForAdmin,
+        includeBlockedAuthors: includeHiddenForAdmin,
+      }).take(this.normalizeLimit(limit));
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
@@ -123,10 +130,18 @@ export class PostService {
     }
   }
 
-  async getPostsByUserId(userId: string, after?: string, limit?: number): Promise<PostResponseDto[]> {
+  async getPostsByUserId(
+    userId: string,
+    after?: string,
+    limit?: number,
+    includeHiddenForAdmin = false,
+  ): Promise<PostResponseDto[]> {
     try {
-      const queryBuilder = this.createBasePostQuery()
-        .where('author.id = :userId', { userId })
+      const queryBuilder = this.createBasePostQuery({
+        includeHiddenByAdmin: includeHiddenForAdmin,
+        includeBlockedAuthors: includeHiddenForAdmin,
+      })
+        .andWhere('author.id = :userId', { userId })
         .take(this.normalizeLimit(limit));
 
       await this.applyAfterCursor(queryBuilder, after);
@@ -146,7 +161,7 @@ export class PostService {
 
       const queryBuilder = this.createBasePostQuery()
         .innerJoin('post.saves', 'save')
-        .where('save.userId = :userId', { userId })
+        .andWhere('save.userId = :userId', { userId })
         .take(this.normalizeLimit(limit));
 
       await this.applyAfterCursor(queryBuilder, after);
@@ -160,6 +175,14 @@ export class PostService {
 
   async getPostComments(postId: string, page?: number, size?: number): Promise<CommentResponseDto[]> {
     try {
+      const targetPost = await this.postRepository.findOne({
+        where: { id: postId },
+        relations: ['author'],
+      });
+      if (!targetPost || targetPost.author?.isBlock || targetPost.isHiddenByAdmin) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+
       const normalizedPage = Math.max(0, page ?? 0);
       const normalizedSize = Math.min(Math.max(size ?? 20, 1), 50);
 
@@ -197,6 +220,8 @@ export class PostService {
         .leftJoinAndSelect('post.attachments', 'attachments')
         .leftJoinAndSelect('attachments.media', 'media')
         .where('LOWER(media.resourceType) = :resourceType', { resourceType: 'video' })
+        .andWhere('author.isBlock = :authorVisible', { authorVisible: false })
+        .andWhere('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false })
         .orderBy('post.createdAt', 'DESC')
         .addOrderBy('post.id', 'DESC')
         .take(this.normalizeLimit(limit));
@@ -217,9 +242,9 @@ export class PostService {
 
     const post = await this.postRepository.findOne({
       where: { id: postId },
-      relations: ['attachments', 'attachments.media'],
+      relations: ['author', 'attachments', 'attachments.media'],
     });
-    if (!post) {
+    if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
       throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
     }
 
@@ -246,8 +271,11 @@ export class PostService {
         );
       }
 
-      const post = await this.postRepository.findOne({ where: { id: postId } });
-      if (!post) {
+      const post = await this.postRepository.findOne({
+        where: { id: postId },
+        relations: ['author'],
+      });
+      if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
 
@@ -314,8 +342,11 @@ export class PostService {
         throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
       }
 
-      const post = await this.postRepository.findOne({ where: { id: postId } });
-      if (!post) {
+      const post = await this.postRepository.findOne({
+        where: { id: postId },
+        relations: ['author'],
+      });
+      if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
 
@@ -365,8 +396,11 @@ export class PostService {
         throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
       }
 
-      const post = await this.postRepository.findOne({ where: { id: postId } });
-      if (!post) {
+      const post = await this.postRepository.findOne({
+        where: { id: postId },
+        relations: ['author'],
+      });
+      if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
 
@@ -411,9 +445,9 @@ export class PostService {
 
       const originalPost = await this.postRepository.findOne({
         where: { id: postId },
-        relations: ['attachments', 'attachments.media'],
+        relations: ['author', 'attachments', 'attachments.media'],
       });
-      if (!originalPost) {
+      if (!originalPost || originalPost.author?.isBlock || originalPost.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
 
@@ -460,15 +494,85 @@ export class PostService {
     }
   }
 
+  async hidePostByAdmin(postId: string): Promise<{ hidden: boolean; message: string }> {
+    try {
+      const post = await this.postRepository.findOne({ where: { id: postId } });
+      if (!post) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+      if (post.isHiddenByAdmin) {
+        return { hidden: true, message: 'Post is already hidden' };
+      }
 
-  private createBasePostQuery(): SelectQueryBuilder<PostEntity> {
-    return this.postRepository
+      await this.postRepository.update(postId, { isHiddenByAdmin: true });
+      return { hidden: true, message: 'Post hidden successfully' };
+    } catch (error) {
+      this.rethrowOrWrap(error, 'HIDE_POST_BY_ADMIN_FAILED', 'Failed to hide post');
+    }
+  }
+
+  async showPostByAdmin(postId: string): Promise<{ hidden: boolean; message: string }> {
+    try {
+      const post = await this.postRepository.findOne({ where: { id: postId } });
+      if (!post) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+      if (!post.isHiddenByAdmin) {
+        return { hidden: false, message: 'Post is already visible' };
+      }
+
+      await this.postRepository.update(postId, { isHiddenByAdmin: false });
+      return { hidden: false, message: 'Post is now visible' };
+    } catch (error) {
+      this.rethrowOrWrap(error, 'SHOW_POST_BY_ADMIN_FAILED', 'Failed to show post');
+    }
+  }
+
+  async deletePostByAdmin(postId: string): Promise<{ deleted: boolean }> {
+    try {
+      const post = await this.postRepository.findOne({ where: { id: postId } });
+      if (!post) {
+        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      }
+
+      await this.postRepository.delete(postId);
+      return { deleted: true };
+    } catch (error) {
+      this.rethrowOrWrap(error, 'DELETE_POST_BY_ADMIN_FAILED', 'Failed to delete post');
+    }
+  }
+
+
+  private createBasePostQuery(options?: {
+    includeHiddenByAdmin?: boolean;
+    includeBlockedAuthors?: boolean;
+  }): SelectQueryBuilder<PostEntity> {
+    const includeHiddenByAdmin = options?.includeHiddenByAdmin === true;
+    const includeBlockedAuthors = options?.includeBlockedAuthors === true;
+
+    const queryBuilder = this.postRepository
       .createQueryBuilder('post')
       .leftJoinAndSelect('post.author', 'author')
       .leftJoinAndSelect('post.attachments', 'attachments')
       .leftJoinAndSelect('attachments.media', 'media')
       .orderBy('post.createdAt', 'DESC')
       .addOrderBy('post.id', 'DESC');
+
+    let hasWhere = false;
+    if (!includeBlockedAuthors) {
+      queryBuilder.where('author.isBlock = :authorVisible', { authorVisible: false });
+      hasWhere = true;
+    }
+
+    if (!includeHiddenByAdmin) {
+      if (hasWhere) {
+        queryBuilder.andWhere('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false });
+      } else {
+        queryBuilder.where('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false });
+      }
+    }
+
+    return queryBuilder;
   }
 
   private async applyAfterCursor(
@@ -560,6 +664,8 @@ export class PostService {
       .leftJoinAndSelect('post.attachments', 'attachments')
       .leftJoinAndSelect('attachments.media', 'media')
       .where('post.id IN (:...originalPostIds)', { originalPostIds })
+      .andWhere('author.isBlock = :authorVisible', { authorVisible: false })
+      .andWhere('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false })
       .getMany();
 
     return new Map(originalPosts.map(originalPost => [originalPost.id, originalPost]));
@@ -632,6 +738,7 @@ export class PostService {
       commentCount: post.commentCount,
       shareCount: post.shareCount,
       cdnUrl: firstMedia?.cdnUrl ?? '',
+      isHiddenByAdmin: post.isHiddenByAdmin ?? false,
       media,
       mediaUrls: media.map(item => item.cdnUrl),
     };

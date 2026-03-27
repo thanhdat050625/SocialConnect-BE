@@ -35,6 +35,9 @@ export class PostEntity {
   @Column({ type: 'int', default: 0 })
   shareCount: number;
 
+  @Column({ type: 'boolean', default: false })
+  isHiddenByAdmin: boolean;
+
   @ManyToOne(() => UserEntity, user => user.posts, { onDelete: 'CASCADE' })
   author: UserEntity;
 
