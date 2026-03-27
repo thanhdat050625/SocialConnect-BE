@@ -106,7 +106,12 @@ export class PostController {
   ) {
     const canViewHidden =
       includeHidden === 'true' && req.user?.role === EUserRole.ADMIN;
-    return this.postService.getNewsFeed(after, limit, canViewHidden);
+    return this.postService.getNewsFeed(
+      after,
+      limit,
+      canViewHidden,
+      req.user?.sub ?? '',
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -120,7 +125,13 @@ export class PostController {
   ) {
     const canViewHidden =
       includeHidden === 'true' && req.user?.role === EUserRole.ADMIN;
-    return this.postService.getPostsByUserId(userId, after, limit, canViewHidden);
+    return this.postService.getPostsByUserId(
+      userId,
+      after,
+      limit,
+      canViewHidden,
+      req.user?.sub ?? '',
+    );
   }
 
   @UseGuards(JwtAuthGuard)

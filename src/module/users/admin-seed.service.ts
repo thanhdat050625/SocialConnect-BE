@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { EUserRole } from '../../core/entities/enum.entity';
 import { UserEntity } from '../../core/entities/user.entity';
 
@@ -67,7 +68,7 @@ export class AdminSeedService implements OnApplicationBootstrap {
       existingWithPassword.passwordHash,
     ));
 
-    const patch: Partial<UserEntity> = {};
+    const patch: QueryDeepPartialEntity<UserEntity> = {};
     if (existingWithPassword.username !== ADMIN_USERNAME) {
       patch.username = ADMIN_USERNAME;
     }
