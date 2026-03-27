@@ -78,6 +78,29 @@ export class UpdatePostDto {
   mediaUrls?: string[];
 }
 
+export class SharePostDto {
+  @IsOptional()
+  @IsString()
+  content?: string;
+
+  @IsOptional()
+  @IsString()
+  visibility?: string;
+
+  @IsOptional()
+  @IsString()
+  privacy?: string;
+
+  @IsOptional()
+  @IsString()
+  target?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  selectedFriendIds?: string[];
+}
+
 export class PostResponseDto {
   id: string;
   originalPostId?: string | null;

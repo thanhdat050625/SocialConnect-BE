@@ -24,6 +24,7 @@ import {
   OriginalPostPreviewDto,
   PostMediaResponseDto,
   PostResponseDto,
+  SharePostDto,
   UpdatePostDto,
 } from './dto/post.dto';
 
@@ -641,7 +642,11 @@ export class PostService {
     }
   }
 
-  async sharePost(postId: string, userId: string): Promise<{ postId: string }> {
+  async sharePost(
+    postId: string,
+    userId: string,
+    dto?: SharePostDto,
+  ): Promise<{ postId: string }> {
     try {
       if (!userId) {
         throw new CustomException(
@@ -663,11 +668,16 @@ export class PostService {
         );
       }
 
+      const sharedContent = dto?.content?.trim() ?? '';
+      const sharedVisibilityRaw = dto?.visibility ?? dto?.privacy;
+
       const sharedPost = this.postRepository.create({
-        content: originalPost.content,
+        content: sharedContent,
         type: EPostType.SHARED,
         originalPostId: originalPost.id,
-        visibility: originalPost.visibility,
+        visibility: sharedVisibilityRaw
+          ? this.toPostVisibility(sharedVisibilityRaw)
+          : originalPost.visibility,
         author: { id: userId },
       });
       const savedSharedPost = await this.postRepository.save(sharedPost);
@@ -700,10 +710,11 @@ export class PostService {
   async shareVideo(
     postId: string,
     userId: string,
+    dto?: SharePostDto,
   ): Promise<{ postId: string }> {
     try {
       await this.ensureVideoPost(postId, userId);
-      return this.sharePost(postId, userId);
+      return this.sharePost(postId, userId, dto);
     } catch (error) {
       this.rethrowOrWrap(error, 'SHARE_VIDEO_FAILED', 'Failed to share video');
     }

@@ -17,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto, UpdatePostDto } from './dto/post.dto';
+import { CreatePostDto, SharePostDto, UpdatePostDto } from './dto/post.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { PostService } from './post.service';
 import { UserService } from '../users/users.service';
@@ -245,8 +245,12 @@ export class PostController {
   @UseGuards(JwtAuthGuard)
   @Post(':postId/share')
   @HttpCode(HttpStatus.OK)
-  async sharePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
-    return this.postService.sharePost(postId, req.user?.sub ?? '');
+  async sharePost(
+    @Param('postId') postId: string,
+    @Req() req: JwtRequest,
+    @Body() dto: SharePostDto,
+  ) {
+    return this.postService.sharePost(postId, req.user?.sub ?? '', dto);
   }
 
   @UseGuards(JwtAuthGuard)
