@@ -9,6 +9,7 @@ import {
 import { UserEntity } from './user.entity';
 import { PostEntity } from './post.entity';
 import { MediaObjectEntity } from './media-object.entity';
+import { PostCommentAttachmentEntity } from './post-comment-attachment.entity';
 
 @Entity('post_comments')
 export class PostCommentEntity {
@@ -39,4 +40,10 @@ export class PostCommentEntity {
   @ManyToOne(() => MediaObjectEntity, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'mediaPublicId' })
   media: MediaObjectEntity | null;
+
+  @OneToMany(
+    () => PostCommentAttachmentEntity,
+    (attachment) => attachment.comment,
+  )
+  attachments: PostCommentAttachmentEntity[];
 }

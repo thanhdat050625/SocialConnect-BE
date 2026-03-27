@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
+import { PostCommentAttachmentEntity } from '../../core/entities/post-comment-attachment.entity';
 import { PostCommentEntity } from '../../core/entities/post-comment.entity';
 import { PostLikeEntity } from '../../core/entities/post-like.entity';
 import { PostSaveEntity } from '../../core/entities/post-save.entity';
@@ -18,6 +19,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
       PostEntity,
       PostAttachmentEntity,
       PostCommentEntity,
+      PostCommentAttachmentEntity,
       PostLikeEntity,
       PostSaveEntity,
       MediaObjectEntity,

@@ -2,13 +2,10 @@ import {
   BadRequestException,
   Body,
   Controller,
-  Get,
   Headers,
   Post,
-  Req,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
 import NodeCache from 'node-cache';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
@@ -19,8 +16,6 @@ import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { VerifyOtpDto } from './dto/verifyOtp.dto';
 import { OtpService } from './otp.service';
-
-type JwtRequest = Request & { user: { sub: string } };
 
 const pendingUserCache = new NodeCache({ stdTTL: 300 });
 
@@ -162,12 +157,6 @@ export class AuthController {
       payload.newPassword,
       confirmPassword,
     );
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Get('me')
-  async getMe(@Req() req: JwtRequest) {
-    return this.authService.getMe(req.user.sub);
   }
 
   private toCreateUserDto(payload: RegisterDto): CreateUserDto {

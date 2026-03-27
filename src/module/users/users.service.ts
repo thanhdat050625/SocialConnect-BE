@@ -186,6 +186,23 @@ export class UserService {
     return { message: 'Password updated successfully' };
   }
 
+  async changePasswordByUserId(
+    userId: string,
+    newPassword: string,
+    confirmPassword: string,
+  ) {
+    if (newPassword !== confirmPassword) {
+      throw new ConflictException('Confirm password does not match');
+    }
+
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await this.userRepository.update(user.id, { passwordHash: hashedPassword });
+    return { message: 'Password updated successfully' };
+  }
+
   async addFriend(userId: string, payload: AddFriendDto) {
     const { friendId } = payload;
 

@@ -1,12 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   DefaultValuePipe,
   Get,
   HttpCode,
   HttpStatus,
   Logger,
   Param,
+  Patch,
   ParseIntPipe,
   Post,
   Query,
@@ -15,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto } from './dto/post.dto';
+import { CreatePostDto, SharePostDto, UpdatePostDto } from './dto/post.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { PostService } from './post.service';
 import { UserService } from '../users/users.service';
@@ -111,20 +113,27 @@ export class PostController {
   @UseGuards(JwtAuthGuard)
   @Get('newsfeed')
   async getNewsFeed(
+    @Req() req: JwtRequest,
     @Query('after') after?: string,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
   ) {
-    return this.postService.getNewsFeed(after, limit);
+    return this.postService.getNewsFeed(after, limit, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('user/:userId')
   async getPostsByUser(
+    @Req() req: JwtRequest,
     @Param('userId') userId: string,
     @Query('after') after?: string,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
   ) {
-    return this.postService.getPostsByUserId(userId, after, limit);
+    return this.postService.getPostsByUserId(
+      userId,
+      after,
+      limit,
+      req.user?.sub ?? '',
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -236,13 +245,35 @@ export class PostController {
   @UseGuards(JwtAuthGuard)
   @Post(':postId/share')
   @HttpCode(HttpStatus.OK)
-  async sharePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
-    return this.postService.sharePost(postId, req.user?.sub ?? '');
+  async sharePost(
+    @Param('postId') postId: string,
+    @Req() req: JwtRequest,
+    @Body() dto: SharePostDto,
+  ) {
+    return this.postService.sharePost(postId, req.user?.sub ?? '', dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch(':postId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async updatePost(
+    @Param('postId') postId: string,
+    @Body() dto: UpdatePostDto,
+    @Req() req: JwtRequest,
+  ) {
+    await this.postService.updatePost(postId, req.user?.sub ?? '', dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':postId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deletePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
+    await this.postService.deletePost(postId, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  async getPost(@Param('id') id: string) {
-    return this.postService.getPostById(id);
+  async getPost(@Param('id') id: string, @Req() req: JwtRequest) {
+    return this.postService.getPostById(id, req.user?.sub ?? '');
   }
 }
