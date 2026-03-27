@@ -19,7 +19,7 @@ type JwtRequest = Request & { user?: { sub?: string } };
 @Controller('conversations')
 @UseGuards(JwtAuthGuard)
 export class ConversationsController {
-  constructor(private readonly conversationsService: ConversationsService) {}
+  constructor(private readonly conversationsService: ConversationsService) { }
 
   @Get()
   async getMyConversations(@Req() req: JwtRequest) {
@@ -57,5 +57,12 @@ export class ConversationsController {
       req.user?.sub ?? '',
       conversationId,
     );
+  }
+
+  @Get('search/:keyword')
+  async searchConversations(@Req() req: JwtRequest, @Param('keyword') keyword: string) {
+    const result = await this.conversationsService.searchConversations(req.user?.sub ?? '', keyword);
+    console.log(result);
+    return result;
   }
 }
