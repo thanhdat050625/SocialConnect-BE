@@ -50,6 +50,7 @@ export class PostResponseDto {
   kind: string;
   createdAt: string;
   likeCount: number;
+  isLiked: boolean;
   commentCount: number;
   shareCount: number;
   cdnUrl: string;

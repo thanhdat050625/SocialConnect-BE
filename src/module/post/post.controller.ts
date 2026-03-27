@@ -111,20 +111,27 @@ export class PostController {
   @UseGuards(JwtAuthGuard)
   @Get('newsfeed')
   async getNewsFeed(
+    @Req() req: JwtRequest,
     @Query('after') after?: string,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
   ) {
-    return this.postService.getNewsFeed(after, limit);
+    return this.postService.getNewsFeed(after, limit, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('user/:userId')
   async getPostsByUser(
+    @Req() req: JwtRequest,
     @Param('userId') userId: string,
     @Query('after') after?: string,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
   ) {
-    return this.postService.getPostsByUserId(userId, after, limit);
+    return this.postService.getPostsByUserId(
+      userId,
+      after,
+      limit,
+      req.user?.sub ?? '',
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -242,7 +249,7 @@ export class PostController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  async getPost(@Param('id') id: string) {
-    return this.postService.getPostById(id);
+  async getPost(@Param('id') id: string, @Req() req: JwtRequest) {
+    return this.postService.getPostById(id, req.user?.sub ?? '');
   }
 }

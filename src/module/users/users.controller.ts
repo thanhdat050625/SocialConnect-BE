@@ -20,6 +20,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserService } from './users.service';
 import { AddFriendDto } from './dto/add-friend.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 type JwtRequest = Request & { user: { sub: string } };
 
@@ -43,6 +44,32 @@ export class UsersController {
   @Patch('me')
   async updateMe(@Req() req: JwtRequest, @Body() payload: UpdateUserDto) {
     return this.userService.updateUser(req.user.sub, payload);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  async getMe(@Req() req: JwtRequest) {
+    return this.userService.getMeProfileById(req.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
+  @Patch('me/change-password')
+  async changePassword(
+    @Req() req: JwtRequest,
+    @Body() payload: ChangePasswordDto,
+  ) {
+    return this.userService.changePasswordByUserId(
+      req.user.sub,
+      payload.newPassword,
+      payload.confirmPassword,
+    );
   }
 
   @UseGuards(JwtAuthGuard)

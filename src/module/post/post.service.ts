@@ -108,7 +108,7 @@ export class PostService {
     }
   }
 
-  async getPostById(postId: string): Promise<PostResponseDto> {
+  async getPostById(postId: string, viewerUserId?: string): Promise<PostResponseDto> {
     try {
       const post = await this.postRepository.findOne({
         where: { id: postId },
@@ -123,7 +123,13 @@ export class PostService {
       }
 
       const originalPostsMap = await this.loadOriginalPosts([post]);
-      return this.toPostResponse(post, false, originalPostsMap);
+      const likedPostIds = await this.resolveLikedPostIds([post], viewerUserId);
+      return this.toPostResponse(
+        post,
+        false,
+        originalPostsMap,
+        likedPostIds.has(post.id),
+      );
     } catch (error) {
       this.rethrowOrWrap(error, 'GET_POST_FAILED', 'Failed to retrieve post');
     }
@@ -132,6 +138,7 @@ export class PostService {
   async getNewsFeed(
     after?: string,
     limit?: number,
+    viewerUserId?: string,
   ): Promise<PostResponseDto[]> {
     try {
       const queryBuilder = this.createBasePostQuery().take(
@@ -140,8 +147,14 @@ export class PostService {
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
+      const likedPostIds = await this.resolveLikedPostIds(posts, viewerUserId);
       return posts.map((post) =>
-        this.toPostResponse(post, false, originalPostsMap),
+        this.toPostResponse(
+          post,
+          false,
+          originalPostsMap,
+          likedPostIds.has(post.id),
+        ),
       );
     } catch (error) {
       this.rethrowOrWrap(
@@ -156,6 +169,7 @@ export class PostService {
     userId: string,
     after?: string,
     limit?: number,
+    viewerUserId?: string,
   ): Promise<PostResponseDto[]> {
     try {
       const queryBuilder = this.createBasePostQuery()
@@ -165,8 +179,14 @@ export class PostService {
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
+      const likedPostIds = await this.resolveLikedPostIds(posts, viewerUserId);
       return posts.map((post) =>
-        this.toPostResponse(post, false, originalPostsMap),
+        this.toPostResponse(
+          post,
+          false,
+          originalPostsMap,
+          likedPostIds.has(post.id),
+        ),
       );
     } catch (error) {
       this.rethrowOrWrap(
@@ -199,8 +219,14 @@ export class PostService {
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
+      const likedPostIds = await this.resolveLikedPostIds(posts, userId);
       return posts.map((post) =>
-        this.toPostResponse(post, false, originalPostsMap),
+        this.toPostResponse(
+          post,
+          false,
+          originalPostsMap,
+          likedPostIds.has(post.id),
+        ),
       );
     } catch (error) {
       this.rethrowOrWrap(
@@ -253,7 +279,11 @@ export class PostService {
     }
   }
 
-  async getVideos(after?: string, limit?: number): Promise<PostResponseDto[]> {
+  async getVideos(
+    after?: string,
+    limit?: number,
+    viewerUserId?: string,
+  ): Promise<PostResponseDto[]> {
     try {
       const queryBuilder = this.postRepository
         .createQueryBuilder('post')
@@ -270,8 +300,14 @@ export class PostService {
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
+      const likedPostIds = await this.resolveLikedPostIds(posts, viewerUserId);
       return posts.map((post) =>
-        this.toPostResponse(post, true, originalPostsMap),
+        this.toPostResponse(
+          post,
+          true,
+          originalPostsMap,
+          likedPostIds.has(post.id),
+        ),
       );
     } catch (error) {
       this.rethrowOrWrap(
@@ -782,6 +818,7 @@ export class PostService {
     post: PostEntity,
     preferVideo = false,
     originalPostsMap?: Map<string, PostEntity>,
+    isLiked = false,
   ): PostResponseDto {
     const { media, firstMedia } = this.mapPostMedia(post, preferVideo);
     const originalPost =
@@ -801,12 +838,33 @@ export class PostService {
       kind: firstMedia?.kind ?? 'TEXT',
       createdAt: post.createdAt.toISOString(),
       likeCount: post.likeCount,
+      isLiked,
       commentCount: post.commentCount,
       shareCount: post.shareCount,
       cdnUrl: firstMedia?.cdnUrl ?? '',
       media,
       mediaUrls: media.map((item) => item.cdnUrl),
     };
+  }
+
+  private async resolveLikedPostIds(
+    posts: PostEntity[],
+    viewerUserId?: string,
+  ): Promise<Set<string>> {
+    if (!viewerUserId || posts.length === 0) {
+      return new Set<string>();
+    }
+
+    const postIds = posts.map((post) => post.id);
+    const likes = await this.postLikeRepository.find({
+      where: {
+        user: { id: viewerUserId },
+        post: { id: In(postIds) },
+      },
+      relations: ['post'],
+    });
+
+    return new Set(likes.map((like) => like.post.id));
   }
 
   private rethrowOrWrap(error: unknown, code: string, message: string): never {

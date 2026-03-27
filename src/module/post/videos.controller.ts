@@ -25,10 +25,11 @@ export class VideosController {
   @UseGuards(JwtAuthGuard)
   @Get()
   async getVideos(
+    @Req() req: JwtRequest,
     @Query('after') after?: string,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
   ) {
-    return this.postService.getVideos(after, limit);
+    return this.postService.getVideos(after, limit, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
