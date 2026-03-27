@@ -1,12 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   DefaultValuePipe,
   Get,
   HttpCode,
   HttpStatus,
   Logger,
   Param,
+  Patch,
   ParseIntPipe,
   Post,
   Query,
@@ -15,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CreatePostDto } from './dto/post.dto';
+import { CreatePostDto, UpdatePostDto } from './dto/post.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { PostService } from './post.service';
 import { UserService } from '../users/users.service';
@@ -245,6 +247,24 @@ export class PostController {
   @HttpCode(HttpStatus.OK)
   async sharePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
     return this.postService.sharePost(postId, req.user?.sub ?? '');
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch(':postId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async updatePost(
+    @Param('postId') postId: string,
+    @Body() dto: UpdatePostDto,
+    @Req() req: JwtRequest,
+  ) {
+    await this.postService.updatePost(postId, req.user?.sub ?? '', dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':postId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deletePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
+    await this.postService.deletePost(postId, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
