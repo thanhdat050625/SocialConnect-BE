@@ -12,7 +12,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     NotificationsModule,
   ],
   controllers: [UsersController],
-  providers: [UserService],
-  exports: [UserService],
+  providers: [UserService, UserEntity],
+  exports: [UserService, UserEntity],
 })
 export class UsersModule {}

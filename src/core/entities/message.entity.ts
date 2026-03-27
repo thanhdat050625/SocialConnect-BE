@@ -30,7 +30,10 @@ export class MessageEntity {
   @Column({ default: false })
   isRecall: boolean;
 
-  @ManyToOne(() => UserEntity, (user) => user.messages)
+  @Column({ default: false })
+  isRead: boolean;
+
+  @ManyToOne(() => UserEntity, user => user.messages)
   sender: UserEntity;
 
   @ManyToOne(

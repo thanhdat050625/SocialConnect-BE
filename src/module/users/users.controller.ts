@@ -149,4 +149,14 @@ export class UsersController {
   ) {
     return this.userService.rejectFriendRequest(req.user.sub, friendId);
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':userId')
+  async getUserProfile(@Req() req: JwtRequest, @Param('userId') targetUserId: string) {
+    if (req.user.sub === targetUserId) {
+      return this.userService.getMeProfileById(req.user.sub);
+    }
+    return this.userService.getOtherUserProfileById(targetUserId, req.user.sub);
+  }
+
 }
