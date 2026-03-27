@@ -5,7 +5,7 @@
 /* eslint-disable prettier/prettier */
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Repository, Brackets } from 'typeorm';
 import { ConversationParticipantEntity } from '../../core/entities/conversation-participant.entity';
 import { ConversationEntity } from '../../core/entities/conversation.entity';
 import { MessageEntity } from '../../core/entities/message.entity';
@@ -26,7 +26,7 @@ export class ConversationsService {
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(MessageEntity)
     private readonly messageRepository: Repository<MessageEntity>,
-  ) {}
+  ) { }
 
   async getMyConversations(userId: string) {
     try {
@@ -43,9 +43,9 @@ export class ConversationsService {
         .filter((id): id is string => Boolean(id));
       const lastMessages = lastMessageIds.length
         ? await this.messageRepository.find({
-            where: { id: In(lastMessageIds) },
-            relations: ['sender', 'attachments', 'attachments.media'],
-          })
+          where: { id: In(lastMessageIds) },
+          relations: ['sender', 'attachments', 'attachments.media'],
+        })
         : [];
       const messageMap = new Map(
         lastMessages.map((message) => [message.id, message]),
@@ -69,26 +69,26 @@ export class ConversationsService {
           })),
           lastMessage: lastMessage
             ? {
-                id: lastMessage.id,
-                type: lastMessage.type,
-                text: lastMessage.isRecall ? '' : (lastMessage.text ?? ''),
-                isRecall: lastMessage.isRecall,
-                createAt: lastMessage.createAt,
-                sender: {
-                  id: lastMessage.sender.id,
-                  displayName:
-                    lastMessage.sender.displayName?.trim() ||
-                    lastMessage.sender.username,
-                  avatarUrl: lastMessage.sender.avatarUrl ?? null,
-                },
-                media: [...(lastMessage.attachments ?? [])]
-                  .sort((a, b) => a.sortOrder - b.sortOrder)
-                  .map(attachment => ({
-                    publicId: attachment.media.publicId,
-                    secureUrl: attachment.media.secureUrl,
-                    type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
-                  })),
-              }
+              id: lastMessage.id,
+              type: lastMessage.type,
+              text: lastMessage.isRecall ? '' : (lastMessage.text ?? ''),
+              isRecall: lastMessage.isRecall,
+              createAt: lastMessage.createAt,
+              sender: {
+                id: lastMessage.sender.id,
+                displayName:
+                  lastMessage.sender.displayName?.trim() ||
+                  lastMessage.sender.username,
+                avatarUrl: lastMessage.sender.avatarUrl ?? null,
+              },
+              media: [...(lastMessage.attachments ?? [])]
+                .sort((a, b) => a.sortOrder - b.sortOrder)
+                .map(attachment => ({
+                  publicId: attachment.media.publicId,
+                  secureUrl: attachment.media.secureUrl,
+                  type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
+                })),
+            }
             : null,
         };
       });
@@ -115,7 +115,7 @@ export class ConversationsService {
         return null;
       }
 
-      let lastMessage: MessageEntity | null = null; 
+      let lastMessage: MessageEntity | null = null;
       if (conversation.lastMessageId) {
         lastMessage = await this.messageRepository.findOne({
           where: { id: conversation.lastMessageId },
@@ -142,24 +142,24 @@ export class ConversationsService {
         })),
         lastMessage: lastMessage
           ? {
-              id: lastMessage.id,
-              type: lastMessage.type,
-              text: lastMessage.isRecall ? '' : lastMessage.text ?? '',
-              isRecall: lastMessage.isRecall,
-              createAt: lastMessage.createAt,
-              sender: {
-                id: lastMessage.sender.id,
-                displayName: lastMessage.sender.displayName?.trim() || lastMessage.sender.username,
-                avatarUrl: lastMessage.sender.avatarUrl ?? null,
-              },
-              media: [...(lastMessage.attachments ?? [])]
-                .sort((a, b) => a.sortOrder - b.sortOrder)
-                .map(attachment => ({
-                  publicId: attachment.media.publicId,
-                  secureUrl: attachment.media.secureUrl,
-                  type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
-                })),
-            }
+            id: lastMessage.id,
+            type: lastMessage.type,
+            text: lastMessage.isRecall ? '' : lastMessage.text ?? '',
+            isRecall: lastMessage.isRecall,
+            createAt: lastMessage.createAt,
+            sender: {
+              id: lastMessage.sender.id,
+              displayName: lastMessage.sender.displayName?.trim() || lastMessage.sender.username,
+              avatarUrl: lastMessage.sender.avatarUrl ?? null,
+            },
+            media: [...(lastMessage.attachments ?? [])]
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map(attachment => ({
+                publicId: attachment.media.publicId,
+                secureUrl: attachment.media.secureUrl,
+                type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
+              })),
+          }
           : null,
       };
     } catch (error) {
@@ -390,5 +390,92 @@ export class ConversationsService {
       console.error('Lỗi khi reset unreadCount:', error);
       throw error;
     }
+  }
+
+  async searchConversations(userId: string, keyword: string) {
+    if (!keyword || keyword.trim() === '') {
+      return [];
+    }
+
+    const matchingConvos = await this.conversationRepository.createQueryBuilder('conv')
+      .innerJoin('conv.participants', 'me')
+      .innerJoin('conv.participants', 'other')
+      .innerJoin('other.user', 'user')
+      .where('me.userId = :userId', { userId })
+      .andWhere('other.userId != :userId', { userId })
+      .andWhere(new Brackets(qb => {
+        qb.where('user.displayName LIKE :keyword', { keyword: `%${keyword}%` })
+          .orWhere('user.username LIKE :keyword', { keyword: `%${keyword}%` })
+          .orWhere('user.email LIKE :keyword', { keyword: `%${keyword}%` });
+      }))
+      .select('conv.id')
+      .getMany();
+
+    const conversationIds = matchingConvos.map(c => c.id);
+
+    if (conversationIds.length === 0) {
+      return [];
+    }
+
+    const conversations = await this.conversationRepository.find({
+      where: { id: In(conversationIds) },
+      relations: ['participants', 'participants.user'],
+      order: { updateAt: 'DESC' },
+    });
+
+    const lastMessageIds = conversations
+      .map(c => c.lastMessageId)
+      .filter(id => id !== null);
+
+    let messageMap = new Map<string, MessageEntity>();
+
+    if (lastMessageIds.length > 0) {
+      const messages = await this.messageRepository.find({
+        where: { id: In(lastMessageIds) },
+        relations: ['sender', 'attachments', 'attachments.media'],
+      });
+      messageMap = new Map(messages.map(m => [m.id, m]));
+    }
+
+    return conversations.map(conversation => {
+      const lastMessage = conversation.lastMessageId ? messageMap.get(conversation.lastMessageId) : undefined;
+      const selfParticipant = conversation.participants.find(participant => participant.userId === userId);
+
+      return {
+        id: conversation.id,
+        createAt: conversation.createAt,
+        updateAt: conversation.updateAt,
+        unreadCount: selfParticipant?.unreadCount ?? 0,
+        participants: conversation.participants.map(participant => ({
+          id: participant.user.id,
+          displayName: participant.user.displayName?.trim() || participant.user.username,
+          username: participant.user.username,
+          avatarUrl: participant.user.avatarUrl ?? null,
+          isOnline: Boolean(participant.user.isOnline),
+          unreadCount: participant.unreadCount,
+        })),
+        lastMessage: lastMessage
+          ? {
+            id: lastMessage.id,
+            type: lastMessage.type,
+            text: lastMessage.isRecall ? '' : lastMessage.text ?? '',
+            isRecall: lastMessage.isRecall,
+            createAt: lastMessage.createAt,
+            sender: {
+              id: lastMessage.sender.id,
+              displayName: lastMessage.sender.displayName?.trim() || lastMessage.sender.username,
+              avatarUrl: lastMessage.sender.avatarUrl ?? null,
+            },
+            media: [...(lastMessage.attachments ?? [])]
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map(attachment => ({
+                publicId: attachment.media.publicId,
+                secureUrl: attachment.media.secureUrl,
+                type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
+              })),
+          }
+          : null,
+      };
+    });
   }
 }
