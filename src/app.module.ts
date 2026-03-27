@@ -13,6 +13,7 @@ import { MessageAttachmentEntity } from './core/entities/message-attachment.enti
 import { MessageEntity } from './core/entities/message.entity';
 import { NotificationEntity } from './core/entities/notification.entity';
 import { PostAttachmentEntity } from './core/entities/post-attachment.entity';
+import { PostCommentAttachmentEntity } from './core/entities/post-comment-attachment.entity';
 import { PostCommentEntity } from './core/entities/post-comment.entity';
 import { PostLikeEntity } from './core/entities/post-like.entity';
 import { PostSaveEntity } from './core/entities/post-save.entity';
@@ -73,6 +74,7 @@ import { CallsModule } from './module/calls/calls.module';
           PostLikeEntity,
           PostSaveEntity,
           PostCommentEntity,
+          PostCommentAttachmentEntity,
           PostAttachmentEntity,
           FriendEntity,
           BlockEntity,

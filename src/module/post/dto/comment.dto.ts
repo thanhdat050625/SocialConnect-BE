@@ -1,3 +1,8 @@
+export class CommentMediaResponseDto {
+  cdnUrl: string;
+  kind: string;
+}
+
 export class CommentResponseDto {
   id: string;
   postId: string;
@@ -10,4 +15,6 @@ export class CommentResponseDto {
   parentCommentId: string | null;
   mediaUrl: string | null;
   mediaType: string | null;
+  media: CommentMediaResponseDto[];
+  mediaUrls: string[];
 }

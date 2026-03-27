@@ -8,12 +8,16 @@ import {
 } from '../../core/entities/enum.entity';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
+import { PostCommentAttachmentEntity } from '../../core/entities/post-comment-attachment.entity';
 import { PostCommentEntity } from '../../core/entities/post-comment.entity';
 import { PostLikeEntity } from '../../core/entities/post-like.entity';
 import { PostSaveEntity } from '../../core/entities/post-save.entity';
 import { PostEntity } from '../../core/entities/post.entity';
 import { CustomException } from '../../core/exceptions/custom.exception';
-import { CommentResponseDto } from './dto/comment.dto';
+import {
+  CommentMediaResponseDto,
+  CommentResponseDto,
+} from './dto/comment.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import {
   CreatePostDto,
@@ -33,6 +37,8 @@ export class PostService {
     private readonly postAttachmentRepository: Repository<PostAttachmentEntity>,
     @InjectRepository(PostCommentEntity)
     private readonly postCommentRepository: Repository<PostCommentEntity>,
+    @InjectRepository(PostCommentAttachmentEntity)
+    private readonly postCommentAttachmentRepository: Repository<PostCommentAttachmentEntity>,
     @InjectRepository(PostLikeEntity)
     private readonly postLikeRepository: Repository<PostLikeEntity>,
     @InjectRepository(PostSaveEntity)
@@ -248,28 +254,42 @@ export class PostService {
 
       const comments = await this.postCommentRepository.find({
         where: { post: { id: postId } },
-        relations: ['post', 'user', 'parentComment', 'media'],
+        relations: [
+          'post',
+          'user',
+          'parentComment',
+          'media',
+          'attachments',
+          'attachments.media',
+        ],
         order: { createdAt: 'DESC', id: 'DESC' },
         skip: normalizedPage * normalizedSize,
         take: normalizedSize,
       });
 
-      return comments.map((comment) => ({
-        id: String(comment.id),
-        postId: comment.post.id,
-        userId: comment.user.id,
-        displayName: comment.user.displayName?.trim() || comment.user.username,
-        avatarUrl: comment.user.avatarUrl ?? '',
-        content: comment.content ?? '',
-        createdAt:
-          comment.createdAt?.toISOString?.() ?? new Date().toISOString(),
-        likeCount: 0,
-        parentCommentId: comment.parentComment
-          ? String(comment.parentComment.id)
-          : null,
-        mediaUrl: comment.media?.secureUrl ?? null,
-        mediaType: comment.media?.resourceType?.toUpperCase() ?? null,
-      }));
+      return comments.map((comment) => {
+        const media = this.mapCommentMedia(comment);
+        const firstMedia = media[0];
+
+        return {
+          id: String(comment.id),
+          postId: comment.post.id,
+          userId: comment.user.id,
+          displayName: comment.user.displayName?.trim() || comment.user.username,
+          avatarUrl: comment.user.avatarUrl ?? '',
+          content: comment.content ?? '',
+          createdAt:
+            comment.createdAt?.toISOString?.() ?? new Date().toISOString(),
+          likeCount: 0,
+          parentCommentId: comment.parentComment
+            ? String(comment.parentComment.id)
+            : null,
+          mediaUrl: firstMedia?.cdnUrl ?? null,
+          mediaType: firstMedia?.kind ?? null,
+          media,
+          mediaUrls: media.map((item) => item.cdnUrl),
+        };
+      });
     } catch (error) {
       this.rethrowOrWrap(
         error,
@@ -366,7 +386,11 @@ export class PostService {
       }
 
       const content = dto.content?.trim() ?? '';
-      if (!content && !dto.mediaId) {
+      const mediaPublicIds = [...(dto.mediaIds ?? []), ...(dto.mediaId ? [dto.mediaId] : [])]
+        .map((publicId) => publicId.trim())
+        .filter((publicId) => publicId.length > 0);
+
+      if (!content && mediaPublicIds.length === 0) {
         throw new CustomException(
           HttpStatus.BAD_REQUEST,
           'COMMENT_CONTENT_REQUIRED',
@@ -407,17 +431,36 @@ export class PostService {
       }
 
       let media: MediaObjectEntity | null = null;
-      if (dto.mediaId) {
-        media = await this.mediaObjectRepository.findOne({
-          where: { publicId: dto.mediaId },
+      let orderedMedia: MediaObjectEntity[] = [];
+      if (mediaPublicIds.length > 0) {
+        const uniqueMediaPublicIds = [...new Set(mediaPublicIds)];
+        const mediaObjects = await this.mediaObjectRepository.findBy({
+          publicId: In(uniqueMediaPublicIds),
         });
-        if (!media) {
+        if (mediaObjects.length === 0) {
           throw new CustomException(
             HttpStatus.BAD_REQUEST,
             'MEDIA_NOT_FOUND',
             'Media not found',
           );
         }
+
+        const mediaByPublicId = new Map(
+          mediaObjects.map((mediaObject) => [mediaObject.publicId, mediaObject]),
+        );
+        orderedMedia = mediaPublicIds
+          .map((publicId) => mediaByPublicId.get(publicId))
+          .filter((mediaObject): mediaObject is MediaObjectEntity => Boolean(mediaObject));
+
+        if (orderedMedia.length === 0) {
+          throw new CustomException(
+            HttpStatus.BAD_REQUEST,
+            'MEDIA_NOT_FOUND',
+            'Media not found',
+          );
+        }
+
+        media = orderedMedia[0];
       }
 
       const newComment = this.postCommentRepository.create({
@@ -427,7 +470,18 @@ export class PostService {
         parentComment,
         media,
       });
-      await this.postCommentRepository.save(newComment);
+      const savedComment = await this.postCommentRepository.save(newComment);
+
+      if (orderedMedia.length > 0) {
+        const attachments = orderedMedia.map((mediaObject, index) =>
+          this.postCommentAttachmentRepository.create({
+            comment: savedComment,
+            media: mediaObject,
+            sortOrder: index,
+          }),
+        );
+        await this.postCommentAttachmentRepository.save(attachments);
+      }
 
       await this.postRepository
         .createQueryBuilder()
@@ -766,6 +820,33 @@ export class PostService {
     return new Map(
       originalPosts.map((originalPost) => [originalPost.id, originalPost]),
     );
+  }
+
+  private mapCommentMedia(comment: PostCommentEntity): CommentMediaResponseDto[] {
+    const mediaFromAttachments = [...(comment.attachments ?? [])]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((attachment) => attachment.media)
+      .filter((media): media is MediaObjectEntity => Boolean(media))
+      .map((media) => ({
+        cdnUrl: media.secureUrl ?? '',
+        kind: media.resourceType?.toUpperCase?.() ?? 'IMAGE',
+      }))
+      .filter((item) => item.cdnUrl);
+
+    if (mediaFromAttachments.length > 0) {
+      return mediaFromAttachments;
+    }
+
+    if (!comment.media?.secureUrl) {
+      return [];
+    }
+
+    return [
+      {
+        cdnUrl: comment.media.secureUrl,
+        kind: comment.media.resourceType?.toUpperCase?.() ?? 'IMAGE',
+      },
+    ];
   }
 
   private mapPostMedia(
