@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { GetMessagesDto } from './dto/get-messages.dto';
@@ -18,7 +28,11 @@ export class MessagesController {
     @Param('conversationId') conversationId: string,
     @Query() query: GetMessagesDto,
   ) {
-    return this.messagesService.getMessages(req.user?.sub ?? '', conversationId, query);
+    return this.messagesService.getMessages(
+      req.user?.sub ?? '',
+      conversationId,
+      query,
+    );
   }
 
   @Get(':conversationId/context/:messageId')
@@ -27,7 +41,11 @@ export class MessagesController {
     @Param('conversationId') conversationId: string,
     @Param('messageId') messageId: string,
   ) {
-    return this.messagesService.getMessageContext(req.user?.sub ?? '', conversationId, messageId);
+    return this.messagesService.getMessageContext(
+      req.user?.sub ?? '',
+      conversationId,
+      messageId,
+    );
   }
 
   @Post()

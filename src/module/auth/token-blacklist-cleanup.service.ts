@@ -24,7 +24,9 @@ export class TokenBlacklistCleanupService implements OnModuleInit {
     await this.cleanupExpiredTokens('schedule');
   }
 
-  private async cleanupExpiredTokens(trigger: 'startup' | 'schedule'): Promise<void> {
+  private async cleanupExpiredTokens(
+    trigger: 'startup' | 'schedule',
+  ): Promise<void> {
     const blacklistRepo = this.dataSource.getRepository(TokenBlacklistEntity);
     const now = Math.floor(Date.now() / 1000);
 
@@ -50,9 +52,11 @@ export class TokenBlacklistCleanupService implements OnModuleInit {
 
       const expiredIds: number[] = [];
       for (const row of rows) {
-        const payload = this.jwtService.decode(row.token) as JwtPayload | string | null;
+        const payload = this.jwtService.decode(row.token);
         const exp =
-          typeof payload === 'object' && payload !== null && typeof payload.exp === 'number'
+          typeof payload === 'object' &&
+          payload !== null &&
+          typeof payload.exp === 'number'
             ? payload.exp
             : null;
 

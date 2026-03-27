@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  Index,
+} from 'typeorm';
 import { UserEntity } from './user.entity';
 
 @Index(['blocker', 'blocked'], { unique: true })
@@ -10,11 +17,11 @@ export class BlockEntity {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createAt: Date;
 
-  @ManyToOne(() => UserEntity, user => user.blocksInitiated)
+  @ManyToOne(() => UserEntity, (user) => user.blocksInitiated)
   @JoinColumn()
   blocker: UserEntity;
 
-  @ManyToOne(() => UserEntity, user => user.blocksReceived)
+  @ManyToOne(() => UserEntity, (user) => user.blocksReceived)
   @JoinColumn()
   blocked: UserEntity;
 }

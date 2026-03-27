@@ -1,20 +1,111 @@
-import { Body, Controller, DefaultValuePipe, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  DefaultValuePipe,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreatePostDto } from './dto/post.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { PostService } from './post.service';
+import { UserService } from '../users/users.service';
+import {
+  ENotiSourceType,
+  ENotiType,
+  EPostVisibility,
+} from 'src/core/entities/enum.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 
 type JwtRequest = Request & { user?: { sub?: string } };
 
 @Controller('posts')
 export class PostController {
-  constructor(private readonly postService: PostService) {}
+  private readonly logger = new Logger(PostController.name);
+
+  constructor(
+    private readonly postService: PostService,
+    private readonly userService: UserService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   @UseGuards(JwtAuthGuard)
   @Post()
   async createPost(@Body() dto: CreatePostDto, @Req() req: JwtRequest) {
-    return this.postService.createPost(dto, req.user?.sub);
+    const [result, sender] = await Promise.all([
+      this.postService.createPost(dto, req.user?.sub ?? ''),
+      this.userService.getUserById(req.user?.sub ?? ''),
+    ]);
+
+    const postId = result?.postId;
+    if (!postId) {
+      throw new Error('Post ID not found after creating post');
+    }
+
+    try {
+      const senderName =
+        sender.displayName?.trim() || sender.username || 'Một người dùng';
+
+      const normalizedVisibility = dto.visibility?.trim().toUpperCase();
+      const visibility =
+        normalizedVisibility === EPostVisibility.PRIVATE
+          ? EPostVisibility.PRIVATE
+          : normalizedVisibility === EPostVisibility.FRIENDS
+            ? EPostVisibility.FRIENDS
+            : EPostVisibility.PUBLIC;
+
+      if (visibility !== EPostVisibility.PRIVATE) {
+        const friendResult = await this.userService.getFriendsByUserId(
+          sender.id,
+        );
+        const friendIds = (friendResult?.friends ?? [])
+          .map((friend) => friend.id)
+          .filter((friendId) => Boolean(friendId) && friendId !== sender.id);
+
+        if (friendIds.length > 0) {
+          const notifyResults = await Promise.allSettled(
+            friendIds.map((friendId) =>
+              this.notificationsService.createSystemNotification({
+                userId: friendId,
+                type: ENotiType.CREATE_POST,
+                sourceType: ENotiSourceType.POST,
+                sourceId: postId,
+                content: `${senderName} đã tạo một bài viết mới`,
+                url: `/posts/${postId}`,
+                metadata: {
+                  authorId: sender.id,
+                  visibility,
+                },
+              }),
+            ),
+          );
+
+          const failedCount = notifyResults.filter(
+            (item) => item.status === 'rejected',
+          ).length;
+          if (failedCount > 0) {
+            this.logger.warn(
+              `Failed to create ${failedCount}/${friendIds.length} post notifications for postId=${postId}`,
+            );
+          }
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to create notifications for postId=${postId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    return result;
   }
 
   @UseGuards(JwtAuthGuard)
@@ -59,19 +150,80 @@ export class PostController {
   @UseGuards(JwtAuthGuard)
   @Post(':postId/comments')
   @HttpCode(HttpStatus.CREATED)
-  async createComment(
-    @Param('postId') postId: string,
-    @Body() dto: CreateCommentDto,
-    @Req() req: JwtRequest,
-  ): Promise<void> {
-    await this.postService.createComment(postId, req.user?.sub ?? '', dto);
+  async createComment(@Param('postId') postId: string, @Body() dto: CreateCommentDto, @Req() req: JwtRequest,) {
+    const commenterId = req.user?.sub ?? '';
+    const [result, sender, post] = await Promise.all([
+      this.postService.createComment(postId, commenterId, dto),
+      this.userService.getUserById(commenterId),
+      this.postService.getPostById(postId).catch(() => null),
+    ]);
+
+    if(!postId){
+      throw new Error('Post not found!');
+    }
+
+    try {
+      if (post && post.userId !== commenterId) {
+        const senderName = 
+          sender.displayName?.trim() || sender.username || 'Một người dùng';
+
+        await this.notificationsService.createNotification({
+          userId: post.userId,
+          type: ENotiType.COMMENT_POST,
+          sourceType: ENotiSourceType.POST,
+          sourceId: postId,
+          content: `${senderName} đã bình luận bài viết của bạn`,
+          url: `/posts/${postId}`,
+          metadata: {
+            authorId: sender.id,
+          },
+        });
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to create notification for postId=${postId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   @UseGuards(JwtAuthGuard)
   @Post(':postId/like')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async likePost(@Param('postId') postId: string, @Req() req: JwtRequest): Promise<void> {
-    await this.postService.toggleLike(postId, req.user?.sub ?? '');
+  async likePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
+    const [result, sender, post] = await Promise.all([
+      this.postService.toggleLike(postId, req.user?.sub ?? ''),
+      this.userService.getUserById(req.user?.sub ?? ''),
+      this.postService.getPostById(postId).catch(() => null),
+    ]);
+
+    if(!postId){
+      throw new Error('Post not found!');
+    }
+
+    try {
+      if (post && post.userId !== req.user?.sub) {
+        const senderName =
+          sender.displayName?.trim() || sender.username || 'Một người dùng';
+
+        await this.notificationsService.createNotification({
+          userId: post.userId,
+          type: ENotiType.LIKE_POST,
+          sourceType: ENotiSourceType.POST,
+          sourceId: postId,
+          content: `${senderName} đã thích bài viết của bạn`,
+          url: `/posts/${postId}`,
+          metadata: {
+            authorId: sender.id,
+          },
+        });
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to create notification for postId=${postId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    return result;
   }
 
   @UseGuards(JwtAuthGuard)

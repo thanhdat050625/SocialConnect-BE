@@ -8,9 +8,11 @@ export class PostLikeEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @ManyToOne(() => UserEntity, user => user.postLikes, { onDelete: 'CASCADE' })
+  @ManyToOne(() => UserEntity, (user) => user.postLikes, {
+    onDelete: 'CASCADE',
+  })
   user: UserEntity;
 
-  @ManyToOne(() => PostEntity, post => post.likes, { onDelete: 'CASCADE' })
+  @ManyToOne(() => PostEntity, (post) => post.likes, { onDelete: 'CASCADE' })
   post: PostEntity;
 }

@@ -27,10 +27,17 @@ export class SearchService {
     private readonly friendRepository: Repository<FriendEntity>,
   ) {}
 
-  async search(currentUserId: string, dto: SearchRequestDto): Promise<SearchResponseDto> {
+  async search(
+    currentUserId: string,
+    dto: SearchRequestDto,
+  ): Promise<SearchResponseDto> {
     try {
       if (!currentUserId) {
-        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+        throw new CustomException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'Unauthorized',
+        );
       }
 
       const keyword = dto.keyword.trim();
@@ -58,7 +65,7 @@ export class SearchService {
         const userQuery = this.userRepository
           .createQueryBuilder('user')
           .where(
-            '(LOWER(COALESCE(user.displayName, \'\')) LIKE :keyword OR LOWER(user.username) LIKE :keyword)',
+            "(LOWER(COALESCE(user.displayName, '')) LIKE :keyword OR LOWER(user.username) LIKE :keyword)",
             { keyword: lowerKeyword },
           )
           .orderBy('user.displayName', 'ASC')
@@ -72,7 +79,9 @@ export class SearchService {
       if (scope === SearchScope.ALL || scope === SearchScope.POST) {
         const postCountQuery = this.postRepository
           .createQueryBuilder('post')
-          .where('LOWER(COALESCE(post.content, \'\')) LIKE :keyword', { keyword: lowerKeyword });
+          .where("LOWER(COALESCE(post.content, '')) LIKE :keyword", {
+            keyword: lowerKeyword,
+          });
 
         totalPosts = await postCountQuery.getCount();
 
@@ -81,13 +90,15 @@ export class SearchService {
           .leftJoinAndSelect('post.author', 'author')
           .leftJoinAndSelect('post.attachments', 'attachments')
           .leftJoinAndSelect('attachments.media', 'media')
-          .where('LOWER(COALESCE(post.content, \'\')) LIKE :keyword', { keyword: lowerKeyword })
+          .where("LOWER(COALESCE(post.content, '')) LIKE :keyword", {
+            keyword: lowerKeyword,
+          })
           .orderBy('post.createdAt', 'DESC')
           .addOrderBy('post.id', 'DESC')
           .take(limitPosts);
 
         const foundPosts = await postQuery.getMany();
-        posts = foundPosts.map(post => this.toSearchPost(post));
+        posts = foundPosts.map((post) => this.toSearchPost(post));
       }
 
       return {
@@ -102,17 +113,22 @@ export class SearchService {
     }
   }
 
-  private async toSearchUsers(users: UserEntity[], currentUserId: string): Promise<SearchUserItemDto[]> {
+  private async toSearchUsers(
+    users: UserEntity[],
+    currentUserId: string,
+  ): Promise<SearchUserItemDto[]> {
     if (users.length === 0) {
       return [];
     }
 
-    const userIds = users.map(user => user.id);
+    const userIds = users.map((user) => user.id);
     const friendRows = await this.friendRepository
       .createQueryBuilder('friend')
       .leftJoinAndSelect('friend.user1', 'user1')
       .leftJoinAndSelect('friend.user2', 'user2')
-      .where('friend.status = :accepted', { accepted: EFriendshipStatus.ACCEPTED })
+      .where('friend.status = :accepted', {
+        accepted: EFriendshipStatus.ACCEPTED,
+      })
       .andWhere(
         '((user1.id = :currentUserId AND user2.id IN (:...userIds)) OR (user2.id = :currentUserId AND user1.id IN (:...userIds)))',
         {
@@ -133,7 +149,7 @@ export class SearchService {
       }
     }
 
-    return users.map(user => ({
+    return users.map((user) => ({
       id: user.id,
       displayName: user.displayName?.trim() || user.username,
       username: user.username,
@@ -143,7 +159,9 @@ export class SearchService {
   }
 
   private toSearchPost(post: PostEntity): SearchPostItemDto {
-    const firstMedia = [...(post.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)[0]?.media;
+    const firstMedia = [...(post.attachments ?? [])].sort(
+      (a, b) => a.sortOrder - b.sortOrder,
+    )[0]?.media;
     const kind = firstMedia?.resourceType?.toUpperCase() ?? 'TEXT';
 
     return {

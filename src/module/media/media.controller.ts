@@ -1,4 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiResponse } from '../../core/dto/api-response.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { MediaRequestDto } from './dto/media.dto';
@@ -13,7 +22,11 @@ export class MediaController {
   @HttpCode(HttpStatus.OK)
   getSignature() {
     const data = this.mediaService.getUploadSignature();
-    return new ApiResponse(true, 'Lay thong tin upload Cloudinary thanh cong', data);
+    return new ApiResponse(
+      true,
+      'Lay thong tin upload Cloudinary thanh cong',
+      data,
+    );
   }
 
   @Post()
@@ -26,6 +39,10 @@ export class MediaController {
   @HttpCode(HttpStatus.OK)
   async forceCleanupTemporaryMedia() {
     const result = await this.mediaService.cleanupTemporaryMedia();
-    return new ApiResponse(true, 'Da don dep cac file tam tren Cloudinary', result);
+    return new ApiResponse(
+      true,
+      'Da don dep cac file tam tren Cloudinary',
+      result,
+    );
   }
 }

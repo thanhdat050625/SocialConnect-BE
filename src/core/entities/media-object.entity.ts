@@ -33,6 +33,6 @@ export class MediaObjectEntity {
   @Column({ default: false })
   isAudio: boolean;
 
-  @ManyToOne(() => UserEntity, user => user.mediaObjects, { nullable: true })
+  @ManyToOne(() => UserEntity, (user) => user.mediaObjects, { nullable: true })
   uploader: UserEntity;
 }

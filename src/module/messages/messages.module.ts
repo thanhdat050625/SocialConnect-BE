@@ -12,7 +12,11 @@ import { MessagesService } from './messages.service';
   imports: [
     AuthModule,
     ConversationsModule,
-    TypeOrmModule.forFeature([MessageEntity, MessageAttachmentEntity, MediaObjectEntity]),
+    TypeOrmModule.forFeature([
+      MessageEntity,
+      MessageAttachmentEntity,
+      MediaObjectEntity,
+    ]),
   ],
   controllers: [MessagesController],
   providers: [MessagesService],

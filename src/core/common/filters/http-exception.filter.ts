@@ -1,4 +1,10 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 import { Response } from 'express';
 
 @Catch(HttpException)
@@ -25,15 +31,25 @@ export class HttpExceptionFilter implements ExceptionFilter {
       typeof exceptionResponse === 'string'
         ? exceptionResponse
         : Array.isArray((exceptionResponse as { message?: unknown })?.message)
-          ? String((exceptionResponse as { message?: unknown[] }).message?.[0] ?? defaultMessage)
-          : String((exceptionResponse as { message?: unknown })?.message ?? defaultMessage);
+          ? String(
+              (exceptionResponse as { message?: unknown[] }).message?.[0] ??
+                defaultMessage,
+            )
+          : String(
+              (exceptionResponse as { message?: unknown })?.message ??
+                defaultMessage,
+            );
 
     response.status(status).json({
       success: false,
-      code: status === HttpStatus.BAD_REQUEST ? 'VALIDATION_ERROR' : 'SYSTEM_ERROR',
+      code:
+        status === HttpStatus.BAD_REQUEST ? 'VALIDATION_ERROR' : 'SYSTEM_ERROR',
       message,
       error: {
-        code: status === HttpStatus.BAD_REQUEST ? 'VALIDATION_ERROR' : 'SYSTEM_ERROR',
+        code:
+          status === HttpStatus.BAD_REQUEST
+            ? 'VALIDATION_ERROR'
+            : 'SYSTEM_ERROR',
         message,
       },
     });
