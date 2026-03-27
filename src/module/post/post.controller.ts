@@ -1,20 +1,86 @@
-import { Body, Controller, DefaultValuePipe, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, Get, HttpCode, HttpStatus, Logger, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { CreatePostDto } from './dto/post.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { PostService } from './post.service';
+import { UserService } from '../users/users.service';
+import { ENotiSourceType, ENotiType, EPostVisibility } from 'src/core/entities/enum.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 
 type JwtRequest = Request & { user?: { sub?: string } };
 
 @Controller('posts')
 export class PostController {
-  constructor(private readonly postService: PostService) {}
+  private readonly logger = new Logger(PostController.name);
+
+  constructor(private readonly postService: PostService, 
+              private readonly userService: UserService,
+              private readonly notificationsService: NotificationsService) {}
 
   @UseGuards(JwtAuthGuard)
   @Post()
   async createPost(@Body() dto: CreatePostDto, @Req() req: JwtRequest) {
-    return this.postService.createPost(dto, req.user?.sub);
+    const [result, sender] = await Promise.all([
+      this.postService.createPost(dto, req.user?.sub ?? ''),
+      this.userService.getUserById(req.user?.sub ?? ''),
+    ]);
+
+    const postId = result?.postId;
+    if (!postId) {
+      throw new Error('Post ID not found after creating post');
+    }
+
+    try {
+      const senderName = sender.displayName?.trim() || sender.username || 'Một người dùng';
+
+      const normalizedVisibility = dto.visibility?.trim().toUpperCase();
+      const visibility =
+        normalizedVisibility === EPostVisibility.PRIVATE
+          ? EPostVisibility.PRIVATE
+          : normalizedVisibility === EPostVisibility.FRIENDS
+            ? EPostVisibility.FRIENDS
+            : EPostVisibility.PUBLIC;
+
+      if (visibility !== EPostVisibility.PRIVATE) {
+        const friendResult = await this.userService.getFriendsByUserId(sender.id);
+        const friendIds = (friendResult?.friends ?? [])
+          .map(friend => friend.id)
+          .filter(friendId => Boolean(friendId) && friendId !== sender.id);
+
+        if (friendIds.length > 0) {
+          const notifyResults = await Promise.allSettled(
+            friendIds.map(friendId =>
+              this.notificationsService.createSystemNotification({
+                userId: friendId,
+                type: ENotiType.CREATE_POST,
+                sourceType: ENotiSourceType.POST,
+                sourceId: postId,
+                content: `${senderName} đã tạo một bài viết mới`,
+                url: `/posts/${postId}`,
+                metadata: {
+                  authorId: sender.id,
+                  visibility,
+                },
+              }),
+            ),
+          );
+
+          const failedCount = notifyResults.filter(item => item.status === 'rejected').length;
+          if (failedCount > 0) {
+            this.logger.warn(
+              `Failed to create ${failedCount}/${friendIds.length} post notifications for postId=${postId}`,
+            );
+          }
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to create notifications for postId=${postId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    return result;
   }
 
   @UseGuards(JwtAuthGuard)

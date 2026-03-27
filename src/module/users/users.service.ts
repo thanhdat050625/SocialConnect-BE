@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { UserEntity } from '../../core/entities/user.entity';
@@ -99,9 +99,9 @@ export class UserService {
   async updateUser(id: string, patch: Partial<UserEntity>) {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
-    
-    await this.userRepository.update(id, patch);
-    return this.userRepository.findOne({ where: { id } });
+
+    const updated = this.userRepository.merge(user, patch);
+    return this.userRepository.save(updated);
   }
 
   async deleteUser(id: string) {
@@ -181,6 +181,7 @@ export class UserService {
         success: true,
         message: 'Friend request sent',
         data: {
+          requestId: relation.id,
           fromUserId: userId,
           toUserId: friendId,
           status: EFriendshipStatus.PENDING,
@@ -249,7 +250,7 @@ export class UserService {
     async getFriendsByUserId(userId: string) {
       const user = await this.userRepository.findOne({ where: { id: userId } });
       if (!user) {
-        throw new NotFoundException('User not found');
+        throw new UnauthorizedException('User not found in DB (token invalid or DB wiped)');
       }
 
       const relations = await this.friendRepository

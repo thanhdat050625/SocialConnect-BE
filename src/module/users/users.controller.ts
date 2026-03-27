@@ -1,6 +1,8 @@
 import {
   Body,
+  ConflictException,
   Controller,
+  Logger,
   Param,
   Post,
   Patch,
@@ -12,7 +14,9 @@ import {
   Delete
 } from '@nestjs/common';
 import { Request } from 'express';
+import { ENotiSourceType, ENotiType } from '../../core/entities/enum.entity';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
+import { NotificationsService } from '../notifications/notifications.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserService } from './users.service';
 import { AddFriendDto } from './dto/add-friend.dto';
@@ -21,7 +25,12 @@ type JwtRequest = Request & { user: { sub: string } };
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly userService: UserService) {}
+  private readonly logger = new Logger(UsersController.name);
+
+  constructor(
+    private readonly userService: UserService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   @UseGuards(JwtAuthGuard)
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
@@ -34,7 +43,37 @@ export class UsersController {
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
   @Post('me/friends')
   async addFriend(@Req() req: JwtRequest, @Body() payload: AddFriendDto) {
-    return this.userService.addFriend(req.user.sub, payload);
+    const [result, sender] = await Promise.all([
+      this.userService.addFriend(req.user.sub, payload),
+      this.userService.getUserById(req.user.sub),
+    ]);
+
+    const requestId = result?.data?.requestId;
+    if (!requestId) {
+      throw new ConflictException('Friend request id not found after creating request');
+    }
+
+    try{
+      const senderName = sender.displayName?.trim() || sender.username || 'Một người dùng';
+
+      await this.notificationsService.createNotification({
+        userId: payload.friendId,
+        type: ENotiType.FRIEND_REQUEST,
+        sourceType: ENotiSourceType.FRIEND_REQUEST,
+        sourceId: requestId,
+        content: `${senderName} đã gửi cho bạn một lời mời kết bạn`,
+        url: '/friends/requests',
+        metadata: {
+          fromUserId: req.user.sub,
+        },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to create notification for friend request ${requestId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+
+    return result;
   }
 
   @UseGuards(JwtAuthGuard)

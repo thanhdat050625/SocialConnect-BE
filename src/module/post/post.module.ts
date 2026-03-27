@@ -9,6 +9,8 @@ import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostController } from './post.controller';
 import { PostService } from './post.service';
 import { VideosController } from './videos.controller';
+import { UsersModule } from '../users/users.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { VideosController } from './videos.controller';
       PostSaveEntity,
       MediaObjectEntity,
     ]),
+    UsersModule,
+    NotificationsModule,
   ],
   controllers: [PostController, VideosController],
   providers: [PostService],

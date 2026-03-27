@@ -49,7 +49,14 @@ export enum ENotiType {
   REPLY_COMMENT = 'REPLY_COMMENT',
   FRIEND_REQUEST = 'FRIEND_REQUEST',
   FRIEND_ACCEPT = 'FRIEND_ACCEPT',
-  LOCATION_SHARED = 'LOCATION_SHARED',
+  CREATE_POST = 'CREATE_POST', 
+}
+
+export enum ENotiSourceType {
+  FRIEND_REQUEST = 'FRIEND_REQUEST',
+  POST = 'POST',
+  COMMENT = 'COMMENT',
+  USER = 'USER',
 }
 
 export enum EMediaType {
