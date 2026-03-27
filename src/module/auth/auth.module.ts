@@ -21,8 +21,9 @@ import { StringValue } from 'ms';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>(ENV_VARS.JWT_SECRET),
-        signOptions: { 
-          expiresIn: (configService.get<string>(ENV_VARS.JWT_EXPIRES_IN) ?? '3600s') as StringValue,
+        signOptions: {
+          expiresIn: (configService.get<string>(ENV_VARS.JWT_EXPIRES_IN) ??
+            '3600s') as StringValue,
         },
       }),
     }),

@@ -52,7 +52,10 @@ export class AuthService {
       throw new UnauthorizedException('Account has been locked by admin');
     }
 
-    const isPasswordValid = await bcrypt.compare(payload.password, user.passwordHash);
+    const isPasswordValid = await bcrypt.compare(
+      payload.password,
+      user.passwordHash,
+    );
     if (!isPasswordValid) {
       throw new UnauthorizedException('Incorrect password');
     }
@@ -64,7 +67,7 @@ export class AuthService {
       jti: randomUUID(),
     };
     const accessToken = await this.jwtService.signAsync(payloadJwt);
-    const decoded = this.jwtService.decode(accessToken) as JwtPayload | null;
+    const decoded = this.jwtService.decode(accessToken);
     const expiresIn =
       typeof decoded?.exp === 'number'
         ? decoded.exp - Math.floor(Date.now() / 1000)
@@ -115,7 +118,9 @@ export class AuthService {
     const verify = await this.otpService.verify(normalizedEmail, otp);
     if (!verify.ok) {
       if (verify.reason === 'blocked') {
-        throw new UnauthorizedException('Account is temporarily blocked due to many OTP failures');
+        throw new UnauthorizedException(
+          'Account is temporarily blocked due to many OTP failures',
+        );
       }
       if (verify.reason === 'expired') {
         throw new UnauthorizedException('OTP has expired');
@@ -124,7 +129,9 @@ export class AuthService {
     }
 
     const resetToken = randomUUID();
-    passwordResetCache.set(`pwd-reset:${resetToken}`, { email: normalizedEmail });
+    passwordResetCache.set(`pwd-reset:${resetToken}`, {
+      email: normalizedEmail,
+    });
     passwordResetCache.set(verifiedEmailKey(normalizedEmail), true);
 
     return {
@@ -134,7 +141,11 @@ export class AuthService {
     };
   }
 
-  async resetPassword(resetToken: string, newPassword: string, confirmPassword: string) {
+  async resetPassword(
+    resetToken: string,
+    newPassword: string,
+    confirmPassword: string,
+  ) {
     if (newPassword !== confirmPassword) {
       throw new UnauthorizedException('Confirm password does not match');
     }
@@ -150,7 +161,9 @@ export class AuthService {
     const ticketKey = `pwd-reset:${resetToken}`;
     const ticket = passwordResetCache.get<PasswordResetTicket>(ticketKey);
     if (!ticket) {
-      throw new UnauthorizedException('Reset session is invalid or expired. Verify OTP again');
+      throw new UnauthorizedException(
+        'Reset session is invalid or expired. Verify OTP again',
+      );
     }
 
     const user = await this.userService.getUserByEmail(ticket.email);
@@ -159,7 +172,9 @@ export class AuthService {
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await this.userService.updateUser(user.id, { passwordHash: hashedPassword });
+    await this.userService.updateUser(user.id, {
+      passwordHash: hashedPassword,
+    });
     passwordResetCache.del(ticketKey);
     passwordResetCache.del(verifiedEmailKey(ticket.email));
     return { message: 'Password updated successfully' };
@@ -193,7 +208,9 @@ export class AuthService {
       const verify = await this.otpService.verify(normalizedEmail, otp);
       if (!verify.ok) {
         if (verify.reason === 'blocked') {
-          throw new UnauthorizedException('Account is temporarily blocked due to many OTP failures');
+          throw new UnauthorizedException(
+            'Account is temporarily blocked due to many OTP failures',
+          );
         }
         if (verify.reason === 'expired') {
           throw new UnauthorizedException('OTP has expired');
@@ -203,7 +220,9 @@ export class AuthService {
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await this.userService.updateUser(user.id, { passwordHash: hashedPassword });
+    await this.userService.updateUser(user.id, {
+      passwordHash: hashedPassword,
+    });
     passwordResetCache.del(verifiedEmailKey(normalizedEmail));
 
     return { message: 'Password updated successfully' };

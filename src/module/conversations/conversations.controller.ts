@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { CreateConversationDto } from './dto/create-conversation.dto';
@@ -9,7 +19,7 @@ type JwtRequest = Request & { user?: { sub?: string } };
 @Controller('conversations')
 @UseGuards(JwtAuthGuard)
 export class ConversationsController {
-  constructor(private readonly conversationsService: ConversationsService) {}
+  constructor(private readonly conversationsService: ConversationsService) { }
 
   @Get()
   async getMyConversations(@Req() req: JwtRequest) {
@@ -17,17 +27,42 @@ export class ConversationsController {
   }
 
   @Post()
-  async createConversation(@Req() req: JwtRequest, @Body() dto: CreateConversationDto) {
-    return this.conversationsService.createConversation(req.user?.sub ?? '', dto);
+  async createConversation(
+    @Req() req: JwtRequest,
+    @Body() dto: CreateConversationDto,
+  ) {
+    return this.conversationsService.createConversation(
+      req.user?.sub ?? '',
+      dto,
+    );
   }
 
   @Patch(':id/hide')
-  async hideConversation(@Req() req: JwtRequest, @Param('id') conversationId: string) {
-    return this.conversationsService.hideConversation(req.user?.sub ?? '', conversationId);
+  async hideConversation(
+    @Req() req: JwtRequest,
+    @Param('id') conversationId: string,
+  ) {
+    return this.conversationsService.hideConversation(
+      req.user?.sub ?? '',
+      conversationId,
+    );
   }
 
   @Delete(':id')
-  async deleteConversation(@Req() req: JwtRequest, @Param('id') conversationId: string) {
-    return this.conversationsService.deleteConversation(req.user?.sub ?? '', conversationId);
+  async deleteConversation(
+    @Req() req: JwtRequest,
+    @Param('id') conversationId: string,
+  ) {
+    return this.conversationsService.deleteConversation(
+      req.user?.sub ?? '',
+      conversationId,
+    );
+  }
+
+  @Get('search/:keyword')
+  async searchConversations(@Req() req: JwtRequest, @Param('keyword') keyword: string) {
+    const result = await this.conversationsService.searchConversations(req.user?.sub ?? '', keyword);
+    console.log(result);
+    return result;
   }
 }

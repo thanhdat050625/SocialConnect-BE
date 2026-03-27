@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { PostEntity } from './post.entity';
 import { MediaObjectEntity } from './media-object.entity';
 
@@ -10,7 +16,9 @@ export class PostAttachmentEntity {
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
 
-  @ManyToOne(() => PostEntity, post => post.attachments, { onDelete: 'CASCADE' })
+  @ManyToOne(() => PostEntity, (post) => post.attachments, {
+    onDelete: 'CASCADE',
+  })
   post: PostEntity;
 
   @ManyToOne(() => MediaObjectEntity)

@@ -36,7 +36,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private websocketsService: WebsocketsService,
     private messagesService: MessagesService,
     private conversationsService: ConversationsService,
-  ) {}
+  ) { }
 
   // Connect websocket
   async handleConnection(client: Socket) {
@@ -95,7 +95,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       console.log(client.id + ' dang typing')
     else
       console.log(client.id + ' dừng typing')
-      
+
     const senderId = client.data.userId;
     // eslint-disable-next-line prettier/prettier
     const receiverIds = await this.conversationsService.getParticipantIds(payload.conversationId, senderId);
@@ -116,7 +116,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @Throttle({ default: { limit: 10, ttl: 1000 } })
   async handleSendMessage(
     @ConnectedSocket() client: Socket,
-    @MessageBody() 
+    @MessageBody()
     payload: {
       conversationId: string;
       content?: string;
@@ -127,6 +127,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     },
   ) {
     const senderId = client.data.userId;
+    console.log(senderId + ' da gui tin nhan: ' + payload.content);
 
     const savedMessage = await this.messagesService.sendMessage(senderId, {
       conversationId: payload.conversationId,
@@ -145,7 +146,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const socketId = this.websocketsService.getSocketId(receiverId);
       if (socketId) {
         const updatedConversation = await this.conversationsService.getConversationById(
-          payload.conversationId, 
+          payload.conversationId,
           receiverId
         );
         this.server.to(socketId).emit('new_message', {
@@ -157,7 +158,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         // this.fcmService.sendNotification(receiverId, ...);
       }
     };
-    
+
     client.emit('message_sent_success', {
       temporaryId: payload.temporaryId,
       message: savedMessage,
@@ -200,14 +201,31 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     try {
       const { conversationId } = payload;
-      
-      // const userId = client.data?.userId; 
       const userId = this.websocketsService.getUserIdBySocketId(client.id)
       if (!userId) return;
 
       if (userId && conversationId) {
         await this.conversationsService.resetUnreadCount(conversationId, userId);
-        
+        await this.messagesService.markMessagesAsRead(conversationId, userId);
+
+        client.emit('unread_count_updated', { conversationId, unreadCount: 0 });
+
+        // 2. Emit cho NHỮNG NGƯỜI CÒN LẠI trong box để họ biết tin nhắn họ gửi đã được đọc
+        const receiverIds = await this.conversationsService.getParticipantIds(
+          conversationId,
+          userId,
+        );
+
+        receiverIds.forEach((receiverId) => {
+          const socketId = this.websocketsService.getSocketId(receiverId);
+          if (socketId) {
+            this.server.to(socketId).emit('messages_read', {
+              conversationId,
+              userId, // ID người vừa đọc
+              timestamp: new Date().toISOString(),
+            });
+          }
+        });
         console.log(`[WebSocket] User ${userId} đã đọc tin nhắn trong box ${conversationId}`);
       }
     } catch (error) {

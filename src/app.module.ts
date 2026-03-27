@@ -13,6 +13,7 @@ import { MessageAttachmentEntity } from './core/entities/message-attachment.enti
 import { MessageEntity } from './core/entities/message.entity';
 import { NotificationEntity } from './core/entities/notification.entity';
 import { PostAttachmentEntity } from './core/entities/post-attachment.entity';
+import { PostCommentAttachmentEntity } from './core/entities/post-comment-attachment.entity';
 import { PostCommentEntity } from './core/entities/post-comment.entity';
 import { PostLikeEntity } from './core/entities/post-like.entity';
 import { PostSaveEntity } from './core/entities/post-save.entity';
@@ -28,10 +29,12 @@ import { ConversationsModule } from './module/conversations/conversations.module
 import { EmailModule } from './module/email/email.module';
 import { MediaModule } from './module/media/media.module';
 import { MessagesModule } from './module/messages/messages.module';
+import { NotificationsModule } from './module/notifications/notifications.module';
 import { PostModule } from './module/post/post.module';
 import { SearchModule } from './module/search/search.module';
 import { UsersModule } from './module/users/users.module';
 import { WebsocketsModule } from './module/websockets/websockets.module';
+import { CallsModule } from './module/calls/calls.module';
 
 @Module({
   imports: [
@@ -40,9 +43,11 @@ import { WebsocketsModule } from './module/websockets/websockets.module';
     AuthModule,
     ConversationsModule,
     MessagesModule,
+    NotificationsModule,
     UsersModule,
     EmailModule,
     MediaModule,
+    CallsModule,
     PostModule,
     SearchModule,
     ScheduleModule.forRoot(),
@@ -69,6 +74,7 @@ import { WebsocketsModule } from './module/websockets/websockets.module';
           PostLikeEntity,
           PostSaveEntity,
           PostCommentEntity,
+          PostCommentAttachmentEntity,
           PostAttachmentEntity,
           FriendEntity,
           BlockEntity,
@@ -81,7 +87,8 @@ import { WebsocketsModule } from './module/websockets/websockets.module';
           MediaObjectEntity,
           TokenBlacklistEntity,
         ],
-        synchronize: configService.get<string>(ENV_VARS.NODE_ENV) !== 'production',
+        synchronize:
+          configService.get<string>(ENV_VARS.NODE_ENV) !== 'production',
       }),
     }),
   ],

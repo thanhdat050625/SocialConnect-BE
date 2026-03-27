@@ -2,13 +2,10 @@ import {
   BadRequestException,
   Body,
   Controller,
-  Get,
   Headers,
   Post,
-  Req,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
 import NodeCache from 'node-cache';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
@@ -19,8 +16,6 @@ import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { VerifyOtpDto } from './dto/verifyOtp.dto';
 import { OtpService } from './otp.service';
-
-type JwtRequest = Request & { user: { sub: string } };
 
 const pendingUserCache = new NodeCache({ stdTTL: 300 });
 
@@ -50,13 +45,20 @@ export class AuthController {
   async register(@Body() payload: RegisterDto) {
     // Frontend flow: send OTP first, then register with mailOtp and receive access token.
     if (payload.mailOtp) {
-      const verify = await this.otpService.verify(payload.email, payload.mailOtp);
+      const verify = await this.otpService.verify(
+        payload.email,
+        payload.mailOtp,
+      );
       if (!verify.ok) {
         if (verify.reason === 'blocked') {
-          throw new BadRequestException('Account is temporarily blocked for 1 hour.');
+          throw new BadRequestException(
+            'Account is temporarily blocked for 1 hour.',
+          );
         }
         if (verify.reason === 'expired') {
-          throw new BadRequestException('OTP expired. Please request a new one.');
+          throw new BadRequestException(
+            'OTP expired. Please request a new one.',
+          );
         }
         throw new BadRequestException('Invalid OTP.');
       }
@@ -99,7 +101,9 @@ export class AuthController {
     const result = await this.otpService.verify(email, otp);
     if (!result.ok) {
       if (result.reason === 'blocked') {
-        throw new BadRequestException('Account is temporarily blocked for 1 hour.');
+        throw new BadRequestException(
+          'Account is temporarily blocked for 1 hour.',
+        );
       }
       if (result.reason === 'expired') {
         throw new BadRequestException('OTP expired. Please request a new one.');
@@ -151,14 +155,8 @@ export class AuthController {
     return this.authService.resetPasswordByEmail(
       payload.email,
       payload.newPassword,
-      confirmPassword
+      confirmPassword,
     );
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Get('me')
-  async getMe(@Req() req: JwtRequest) {
-    return this.authService.getMe(req.user.sub);
   }
 
   private toCreateUserDto(payload: RegisterDto): CreateUserDto {

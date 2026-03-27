@@ -38,6 +38,69 @@ export class CreatePostDto {
   mediaId?: string[];
 }
 
+export class UpdatePostDto {
+  @IsOptional()
+  @IsString()
+  content?: string;
+
+  @IsOptional()
+  @IsString()
+  visibility?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string' && value.trim()) return [value.trim()];
+    return [];
+  })
+  mediaPublicIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string' && value.trim()) return [value.trim()];
+    return [];
+  })
+  mediaId?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string' && value.trim()) return [value.trim()];
+    return [];
+  })
+  mediaUrls?: string[];
+}
+
+export class SharePostDto {
+  @IsOptional()
+  @IsString()
+  content?: string;
+
+  @IsOptional()
+  @IsString()
+  visibility?: string;
+
+  @IsOptional()
+  @IsString()
+  privacy?: string;
+
+  @IsOptional()
+  @IsString()
+  target?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  selectedFriendIds?: string[];
+}
+
 export class PostResponseDto {
   id: string;
   originalPostId?: string | null;
@@ -50,6 +113,7 @@ export class PostResponseDto {
   kind: string;
   createdAt: string;
   likeCount: number;
+  isLiked: boolean;
   commentCount: number;
   shareCount: number;
   cdnUrl: string;
@@ -59,6 +123,7 @@ export class PostResponseDto {
 }
 
 export class PostMediaResponseDto {
+  publicId: string;
   cdnUrl: string;
   kind: string;
 }

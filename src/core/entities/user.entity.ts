@@ -1,4 +1,10 @@
-import { Entity, Column, PrimaryGeneratedColumn, OneToOne, OneToMany } from 'typeorm';
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  OneToOne,
+  OneToMany,
+} from 'typeorm';
 import { EUserGender, EUserRole } from './enum.entity';
 import { UserLocationEntity } from './user-location.entity';
 import { PostEntity } from './post.entity';
@@ -64,42 +70,42 @@ export class UserEntity {
   @Column({ default: false })
   isBlock: boolean;
 
-  @OneToOne(() => UserLocationEntity, location => location.user)
+  @OneToOne(() => UserLocationEntity, (location) => location.user)
   location: UserLocationEntity;
 
-  @OneToMany(() => PostEntity, post => post.author)
+  @OneToMany(() => PostEntity, (post) => post.author)
   posts: PostEntity[];
 
-  @OneToMany(() => PostLikeEntity, like => like.user)
+  @OneToMany(() => PostLikeEntity, (like) => like.user)
   postLikes: PostLikeEntity[];
 
-  @OneToMany(() => PostSaveEntity, save => save.user)
+  @OneToMany(() => PostSaveEntity, (save) => save.user)
   postSaves: PostSaveEntity[];
 
-  @OneToMany(() => PostCommentEntity, comment => comment.user)
+  @OneToMany(() => PostCommentEntity, (comment) => comment.user)
   comments: PostCommentEntity[];
 
-  @OneToMany(() => FriendEntity, friend => friend.user1)
+  @OneToMany(() => FriendEntity, (friend) => friend.user1)
   friendsInitiated: FriendEntity[];
 
-  @OneToMany(() => FriendEntity, friend => friend.user2)
+  @OneToMany(() => FriendEntity, (friend) => friend.user2)
   friendsReceived: FriendEntity[];
 
-  @OneToMany(() => BlockEntity, block => block.blocker)
+  @OneToMany(() => BlockEntity, (block) => block.blocker)
   blocksInitiated: BlockEntity[];
 
-  @OneToMany(() => BlockEntity, block => block.blocked)
+  @OneToMany(() => BlockEntity, (block) => block.blocked)
   blocksReceived: BlockEntity[];
 
-  @OneToMany(() => ReportEntity, report => report.reporter)
+  @OneToMany(() => ReportEntity, (report) => report.reporter)
   reports: ReportEntity[];
 
-  @OneToMany(() => MessageEntity, message => message.sender)
+  @OneToMany(() => MessageEntity, (message) => message.sender)
   messages: MessageEntity[];
 
-  @OneToMany(() => NotificationEntity, notification => notification.user)
+  @OneToMany(() => NotificationEntity, (notification) => notification.user)
   notifications: NotificationEntity[];
 
-  @OneToMany(() => MediaObjectEntity, media => media.uploader)
+  @OneToMany(() => MediaObjectEntity, (media) => media.uploader)
   mediaObjects: MediaObjectEntity[];
 }
