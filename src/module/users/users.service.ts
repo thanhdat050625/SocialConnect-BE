@@ -11,10 +11,11 @@ import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
 import { PostEntity } from '../../core/entities/post.entity';
 import { FriendEntity } from '../../core/entities/friend.entity';
-import { EFriendshipStatus } from '../../core/entities/enum.entity';
+import { EFriendshipStatus, EUserRole } from '../../core/entities/enum.entity';
 import { MeProfileDto } from './dto/me-profile.dto';
 import { AddFriendDto } from './dto/add-friend.dto';
 import { FriendListItemDto } from './dto/friend-list-item.dto';
+import { AdminUserListItemDto } from './dto/admin-user-list-item.dto';
 
 @Injectable()
 export class UserService {
@@ -169,13 +170,65 @@ export class UserService {
   async deleteUser(id: string) {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
-
+    if (user.role === EUserRole.ADMIN) {
+      throw new ConflictException('Cannot delete admin account');
+    }
+    
     await this.userRepository.delete(id);
     return { deleted: true };
   }
 
+  async lockUser(id: string) {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role === EUserRole.ADMIN) {
+      throw new ConflictException('Cannot lock admin account');
+    }
+    if (user.isBlock) {
+      return { locked: true, message: 'User is already locked' };
+    }
+
+    await this.userRepository.update(id, { isBlock: true, isOnline: false });
+    return { locked: true, message: 'User locked successfully' };
+  }
+
+  async unlockUser(id: string) {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role === EUserRole.ADMIN) {
+      throw new ConflictException('Cannot unlock admin account');
+    }
+    if (!user.isBlock) {
+      return { unlocked: true, message: 'User is already unlocked' };
+    }
+
+    await this.userRepository.update(id, { isBlock: false });
+    return { unlocked: true, message: 'User unlocked successfully' };
+  }
+
   async listUsers(limit = 20, offset = 0) {
     return this.userRepository.find({ take: limit, skip: offset });
+  }
+
+  async getAdminManageableUsers(limit = 100, offset = 0): Promise<AdminUserListItemDto[]> {
+    const users = await this.userRepository
+      .createQueryBuilder('user')
+      .where('user.role != :adminRole', { adminRole: EUserRole.ADMIN })
+      .orderBy('user.displayName', 'ASC')
+      .addOrderBy('user.username', 'ASC')
+      .skip(offset)
+      .take(limit)
+      .getMany();
+
+    return users.map(user => ({
+      id: user.id,
+      displayName: user.displayName?.trim() || user.username,
+      username: user.username,
+      email: user.email,
+      avatarUrl: user.avatarUrl ?? null,
+      role: String(user.role),
+      isBlock: Boolean(user.isBlock),
+    }));
   }
 
   async updatePasswordByEmail(email: string, newPassword: string) {

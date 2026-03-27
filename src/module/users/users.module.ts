@@ -4,6 +4,7 @@ import { UserService } from './users.service';
 import { UserEntity } from '../../core/entities/user.entity';
 import { UsersController } from './users.controller';
 import { FriendEntity } from '../../core/entities/friend.entity';
+import { AdminSeedService } from './admin-seed.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
@@ -12,7 +13,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     NotificationsModule,
   ],
   controllers: [UsersController],
-  providers: [UserService, UserEntity],
+  providers: [UserService, AdminSeedService, UserEntity],
   exports: [UserService, UserEntity],
 })
 export class UsersModule {}

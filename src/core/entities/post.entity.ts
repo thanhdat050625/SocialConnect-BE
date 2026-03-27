@@ -45,7 +45,10 @@ export class PostEntity {
   @Column({ type: 'int', default: 0 })
   shareCount: number;
 
-  @ManyToOne(() => UserEntity, (user) => user.posts, { onDelete: 'CASCADE' })
+  @Column({ type: 'boolean', default: false })
+  isHiddenByAdmin: boolean;
+
+  @ManyToOne(() => UserEntity, user => user.posts, { onDelete: 'CASCADE' })
   author: UserEntity;
 
   @OneToMany(() => PostLikeEntity, (like) => like.post)

@@ -48,6 +48,9 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Account does not exist');
     }
+    if (user.isBlock) {
+      throw new UnauthorizedException('Account has been locked by admin');
+    }
 
     const isPasswordValid = await bcrypt.compare(
       payload.password,
