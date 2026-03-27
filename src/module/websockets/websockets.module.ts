@@ -16,5 +16,6 @@ import { UserEntity } from 'src/core/entities/user.entity';
     MessagesModule, 
     AuthModule],
   providers: [ChatGateway, WebsocketsService],
+  exports: [WebsocketsService],
 })
 export class WebsocketsModule {}

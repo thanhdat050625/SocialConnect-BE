@@ -32,6 +32,7 @@ import { PostModule } from './module/post/post.module';
 import { SearchModule } from './module/search/search.module';
 import { UsersModule } from './module/users/users.module';
 import { WebsocketsModule } from './module/websockets/websockets.module';
+import { CallsModule } from './module/calls/calls.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { WebsocketsModule } from './module/websockets/websockets.module';
     UsersModule,
     EmailModule,
     MediaModule,
+    CallsModule,
     PostModule,
     SearchModule,
     ScheduleModule.forRoot(),

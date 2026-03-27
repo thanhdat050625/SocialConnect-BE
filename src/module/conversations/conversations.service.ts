@@ -75,6 +75,13 @@ export class ConversationsService {
                   displayName: lastMessage.sender.displayName?.trim() || lastMessage.sender.username,
                   avatarUrl: lastMessage.sender.avatarUrl ?? null,
                 },
+                media: [...(lastMessage.attachments ?? [])]
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
+                  .map(attachment => ({
+                    publicId: attachment.media.publicId,
+                    secureUrl: attachment.media.secureUrl,
+                    type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
+                  })),
               }
             : null,
         };
@@ -135,6 +142,13 @@ export class ConversationsService {
                 displayName: lastMessage.sender.displayName?.trim() || lastMessage.sender.username,
                 avatarUrl: lastMessage.sender.avatarUrl ?? null,
               },
+              media: [...(lastMessage.attachments ?? [])]
+                .sort((a, b) => a.sortOrder - b.sortOrder)
+                .map(attachment => ({
+                  publicId: attachment.media.publicId,
+                  secureUrl: attachment.media.secureUrl,
+                  type: attachment.media.isAudio ? 'AUDIO' : (attachment.media.resourceType?.toUpperCase() ?? 'MEDIA'),
+                })),
             }
           : null,
       };
