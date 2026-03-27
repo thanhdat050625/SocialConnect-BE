@@ -25,30 +25,39 @@ export class ConversationsService {
       const conversations = await this.conversationRepository
         .createQueryBuilder('conversation')
         .leftJoinAndSelect('conversation.participants', 'participant')
-        .leftJoin('conversation.participants', 'self', 'self.id = :userId', { userId })
+        .leftJoin('conversation.participants', 'self', 'self.id = :userId', {
+          userId,
+        })
         .where('self.id IS NOT NULL')
         .orderBy('conversation.updateAt', 'DESC')
         .getMany();
 
-      const lastMessageIds = conversations.map(item => item.lastMessageId).filter((id): id is string => Boolean(id));
+      const lastMessageIds = conversations
+        .map((item) => item.lastMessageId)
+        .filter((id): id is string => Boolean(id));
       const lastMessages = lastMessageIds.length
         ? await this.messageRepository.find({
             where: { id: In(lastMessageIds) },
             relations: ['sender', 'attachments', 'attachments.media'],
           })
         : [];
-      const messageMap = new Map(lastMessages.map(message => [message.id, message]));
+      const messageMap = new Map(
+        lastMessages.map((message) => [message.id, message]),
+      );
 
-      return conversations.map(conversation => {
-        const lastMessage = conversation.lastMessageId ? messageMap.get(conversation.lastMessageId) : undefined;
+      return conversations.map((conversation) => {
+        const lastMessage = conversation.lastMessageId
+          ? messageMap.get(conversation.lastMessageId)
+          : undefined;
         return {
           id: conversation.id,
           createAt: conversation.createAt,
           updateAt: conversation.updateAt,
           unreadCount: conversation.unreadCount ?? 0,
-          participants: conversation.participants.map(participant => ({
+          participants: conversation.participants.map((participant) => ({
             id: participant.id,
-            displayName: participant.displayName?.trim() || participant.username,
+            displayName:
+              participant.displayName?.trim() || participant.username,
             username: participant.username,
             avatarUrl: participant.avatarUrl ?? null,
             isOnline: Boolean(participant.isOnline),
@@ -57,12 +66,14 @@ export class ConversationsService {
             ? {
                 id: lastMessage.id,
                 type: lastMessage.type,
-                text: lastMessage.isRecall ? '' : lastMessage.text ?? '',
+                text: lastMessage.isRecall ? '' : (lastMessage.text ?? ''),
                 isRecall: lastMessage.isRecall,
                 createAt: lastMessage.createAt,
                 sender: {
                   id: lastMessage.sender.id,
-                  displayName: lastMessage.sender.displayName?.trim() || lastMessage.sender.username,
+                  displayName:
+                    lastMessage.sender.displayName?.trim() ||
+                    lastMessage.sender.username,
                   avatarUrl: lastMessage.sender.avatarUrl ?? null,
                 },
               }
@@ -70,15 +81,25 @@ export class ConversationsService {
         };
       });
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_CONVERSATIONS_FAILED', 'Failed to retrieve conversations');
+      this.rethrowOrWrap(
+        error,
+        'GET_CONVERSATIONS_FAILED',
+        'Failed to retrieve conversations',
+      );
     }
   }
 
   async createConversation(userId: string, dto: CreateConversationDto) {
     try {
-      const dedupedParticipantIds = [...new Set(dto.participantIds.filter(id => id && id !== userId))];
+      const dedupedParticipantIds = [
+        ...new Set(dto.participantIds.filter((id) => id && id !== userId)),
+      ];
       if (dedupedParticipantIds.length === 0) {
-        throw new CustomException(HttpStatus.BAD_REQUEST, 'INVALID_PARTICIPANTS', 'At least one participant is required');
+        throw new CustomException(
+          HttpStatus.BAD_REQUEST,
+          'INVALID_PARTICIPANTS',
+          'At least one participant is required',
+        );
       }
 
       // Reuse existing 1-1 conversation if both participants already exist there.
@@ -86,16 +107,22 @@ export class ConversationsService {
         const allMyConversations = await this.conversationRepository
           .createQueryBuilder('conversation')
           .leftJoinAndSelect('conversation.participants', 'participant')
-          .leftJoin('conversation.participants', 'self', 'self.id = :userId', { userId })
+          .leftJoin('conversation.participants', 'self', 'self.id = :userId', {
+            userId,
+          })
           .where('self.id IS NOT NULL')
           .getMany();
 
         const peerId = dedupedParticipantIds[0];
         const existingConversation = allMyConversations.find(
-          conversation =>
+          (conversation) =>
             conversation.participants.length === 2 &&
-            conversation.participants.some(participant => participant.id === userId) &&
-            conversation.participants.some(participant => participant.id === peerId),
+            conversation.participants.some(
+              (participant) => participant.id === userId,
+            ) &&
+            conversation.participants.some(
+              (participant) => participant.id === peerId,
+            ),
         );
 
         if (existingConversation) {
@@ -111,20 +138,29 @@ export class ConversationsService {
       });
 
       if (participantUsers.length !== dedupedParticipantIds.length + 1) {
-        throw new CustomException(HttpStatus.BAD_REQUEST, 'PARTICIPANT_NOT_FOUND', 'One or more participants do not exist');
+        throw new CustomException(
+          HttpStatus.BAD_REQUEST,
+          'PARTICIPANT_NOT_FOUND',
+          'One or more participants do not exist',
+        );
       }
 
       const newConversation = this.conversationRepository.create({
         participants: participantUsers,
       });
-      const savedConversation = await this.conversationRepository.save(newConversation);
+      const savedConversation =
+        await this.conversationRepository.save(newConversation);
 
       return {
         id: savedConversation.id,
         reused: false,
       };
     } catch (error) {
-      this.rethrowOrWrap(error, 'CREATE_CONVERSATION_FAILED', 'Failed to create conversation');
+      this.rethrowOrWrap(
+        error,
+        'CREATE_CONVERSATION_FAILED',
+        'Failed to create conversation',
+      );
     }
   }
 
@@ -135,14 +171,28 @@ export class ConversationsService {
         relations: ['participants'],
       });
       if (!conversation) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'CONVERSATION_NOT_FOUND',
+          'Conversation not found',
+        );
       }
 
-      if (!conversation.participants.some(participant => participant.id === userId)) {
-        throw new CustomException(HttpStatus.FORBIDDEN, 'FORBIDDEN', 'You are not in this conversation');
+      if (
+        !conversation.participants.some(
+          (participant) => participant.id === userId,
+        )
+      ) {
+        throw new CustomException(
+          HttpStatus.FORBIDDEN,
+          'FORBIDDEN',
+          'You are not in this conversation',
+        );
       }
 
-      conversation.participants = conversation.participants.filter(participant => participant.id !== userId);
+      conversation.participants = conversation.participants.filter(
+        (participant) => participant.id !== userId,
+      );
       if (conversation.participants.length === 0) {
         await this.conversationRepository.remove(conversation);
         return { hidden: true, deleted: true };
@@ -151,7 +201,11 @@ export class ConversationsService {
       await this.conversationRepository.save(conversation);
       return { hidden: true, deleted: false };
     } catch (error) {
-      this.rethrowOrWrap(error, 'HIDE_CONVERSATION_FAILED', 'Failed to hide conversation');
+      this.rethrowOrWrap(
+        error,
+        'HIDE_CONVERSATION_FAILED',
+        'Failed to hide conversation',
+      );
     }
   }
 
@@ -162,37 +216,71 @@ export class ConversationsService {
         relations: ['participants'],
       });
       if (!conversation) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'CONVERSATION_NOT_FOUND',
+          'Conversation not found',
+        );
       }
 
-      if (!conversation.participants.some(participant => participant.id === userId)) {
-        throw new CustomException(HttpStatus.FORBIDDEN, 'FORBIDDEN', 'You are not in this conversation');
+      if (
+        !conversation.participants.some(
+          (participant) => participant.id === userId,
+        )
+      ) {
+        throw new CustomException(
+          HttpStatus.FORBIDDEN,
+          'FORBIDDEN',
+          'You are not in this conversation',
+        );
       }
 
       await this.conversationRepository.remove(conversation);
       return { deleted: true };
     } catch (error) {
-      this.rethrowOrWrap(error, 'DELETE_CONVERSATION_FAILED', 'Failed to delete conversation');
+      this.rethrowOrWrap(
+        error,
+        'DELETE_CONVERSATION_FAILED',
+        'Failed to delete conversation',
+      );
     }
   }
 
-  async ensureParticipant(conversationId: string, userId: string): Promise<ConversationEntity> {
+  async ensureParticipant(
+    conversationId: string,
+    userId: string,
+  ): Promise<ConversationEntity> {
     const conversation = await this.conversationRepository.findOne({
       where: { id: conversationId },
       relations: ['participants'],
     });
 
     if (!conversation) {
-      throw new CustomException(HttpStatus.NOT_FOUND, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
+      throw new CustomException(
+        HttpStatus.NOT_FOUND,
+        'CONVERSATION_NOT_FOUND',
+        'Conversation not found',
+      );
     }
-    if (!conversation.participants.some(participant => participant.id === userId)) {
-      throw new CustomException(HttpStatus.FORBIDDEN, 'FORBIDDEN', 'You are not in this conversation');
+    if (
+      !conversation.participants.some(
+        (participant) => participant.id === userId,
+      )
+    ) {
+      throw new CustomException(
+        HttpStatus.FORBIDDEN,
+        'FORBIDDEN',
+        'You are not in this conversation',
+      );
     }
 
     return conversation;
   }
 
-  async markLastMessage(conversationId: string, messageId: string): Promise<void> {
+  async markLastMessage(
+    conversationId: string,
+    messageId: string,
+  ): Promise<void> {
     await this.conversationRepository
       .createQueryBuilder()
       .update(ConversationEntity)

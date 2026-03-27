@@ -27,9 +27,15 @@ export class NotificationsController {
     @Query('offset', new DefaultValuePipe(0), ParseIntPipe) offset: number,
     @Query('isRead') isRead?: string,
   ) {
-    const parsedIsRead = isRead === undefined ? undefined : isRead.toLowerCase() === 'true';
+    const parsedIsRead =
+      isRead === undefined ? undefined : isRead.toLowerCase() === 'true';
 
-    return this.notificationsService.getMyNotifications(req.user.sub, limit, offset, parsedIsRead);
+    return this.notificationsService.getMyNotifications(
+      req.user.sub,
+      limit,
+      offset,
+      parsedIsRead,
+    );
   }
 
   @UseGuards(JwtAuthGuard)

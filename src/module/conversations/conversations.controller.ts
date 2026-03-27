@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../core/security/jwt/jwt-auth.guard';
 import { CreateConversationDto } from './dto/create-conversation.dto';
@@ -17,17 +27,35 @@ export class ConversationsController {
   }
 
   @Post()
-  async createConversation(@Req() req: JwtRequest, @Body() dto: CreateConversationDto) {
-    return this.conversationsService.createConversation(req.user?.sub ?? '', dto);
+  async createConversation(
+    @Req() req: JwtRequest,
+    @Body() dto: CreateConversationDto,
+  ) {
+    return this.conversationsService.createConversation(
+      req.user?.sub ?? '',
+      dto,
+    );
   }
 
   @Patch(':id/hide')
-  async hideConversation(@Req() req: JwtRequest, @Param('id') conversationId: string) {
-    return this.conversationsService.hideConversation(req.user?.sub ?? '', conversationId);
+  async hideConversation(
+    @Req() req: JwtRequest,
+    @Param('id') conversationId: string,
+  ) {
+    return this.conversationsService.hideConversation(
+      req.user?.sub ?? '',
+      conversationId,
+    );
   }
 
   @Delete(':id')
-  async deleteConversation(@Req() req: JwtRequest, @Param('id') conversationId: string) {
-    return this.conversationsService.deleteConversation(req.user?.sub ?? '', conversationId);
+  async deleteConversation(
+    @Req() req: JwtRequest,
+    @Param('id') conversationId: string,
+  ) {
+    return this.conversationsService.deleteConversation(
+      req.user?.sub ?? '',
+      conversationId,
+    );
   }
 }

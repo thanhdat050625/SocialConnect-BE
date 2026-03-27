@@ -44,7 +44,10 @@ export class OtpService {
   async sendOtpToEmail(email: string) {
     const blockKey = `otp:block:${email}`;
     if (this.cache.get(blockKey)) {
-      throw new HttpException('Too many attempts. Please try again later.', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        'Too many attempts. Please try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
     const rateKey = `otp:rate:${email}`;
@@ -52,7 +55,10 @@ export class OtpService {
 
     if (currentCount >= this.rateLimitMax) {
       this.cache.set(blockKey, true, this.rateLimitWindow);
-      throw new HttpException('OTP request limit exceeded. Please try again later.', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        'OTP request limit exceeded. Please try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
     const otp = this.makeOtp();

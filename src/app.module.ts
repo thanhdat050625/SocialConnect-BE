@@ -79,7 +79,8 @@ import { UsersModule } from './module/users/users.module';
           MediaObjectEntity,
           TokenBlacklistEntity,
         ],
-        synchronize: configService.get<string>(ENV_VARS.NODE_ENV) !== 'production',
+        synchronize:
+          configService.get<string>(ENV_VARS.NODE_ENV) !== 'production',
       }),
     }),
   ],

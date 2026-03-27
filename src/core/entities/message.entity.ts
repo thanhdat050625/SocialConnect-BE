@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
 import { UserEntity } from './user.entity';
 import { ConversationEntity } from './conversation.entity';
 import { MessageAttachmentEntity } from './message-attachment.entity';
@@ -24,12 +30,16 @@ export class MessageEntity {
   @Column({ default: false })
   isRecall: boolean;
 
-  @ManyToOne(() => UserEntity, user => user.messages)
+  @ManyToOne(() => UserEntity, (user) => user.messages)
   sender: UserEntity;
 
-  @ManyToOne(() => ConversationEntity, conversation => conversation.messages, { onDelete: 'CASCADE' })
+  @ManyToOne(
+    () => ConversationEntity,
+    (conversation) => conversation.messages,
+    { onDelete: 'CASCADE' },
+  )
   conversation: ConversationEntity;
 
-  @OneToMany(() => MessageAttachmentEntity, attachment => attachment.message)
+  @OneToMany(() => MessageAttachmentEntity, (attachment) => attachment.message)
   attachments: MessageAttachmentEntity[];
 }

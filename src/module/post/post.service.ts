@@ -1,7 +1,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
-import { EMediaType, EPostType, EPostVisibility } from '../../core/entities/enum.entity';
+import {
+  EMediaType,
+  EPostType,
+  EPostVisibility,
+} from '../../core/entities/enum.entity';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
 import { PostCommentEntity } from '../../core/entities/post-comment.entity';
@@ -41,7 +45,11 @@ export class PostService {
     try {
       const authorId = jwtUserId ?? dto.userId;
       if (!authorId) {
-        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+        throw new CustomException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'Unauthorized',
+        );
       }
 
       const mediaPublicIds = [
@@ -70,12 +78,18 @@ export class PostService {
           publicId: In(mediaPublicIds),
         });
         if (mediaObjects.length === 0) {
-          throw new CustomException(HttpStatus.BAD_REQUEST, 'MEDIA_NOT_FOUND', 'Media not found');
+          throw new CustomException(
+            HttpStatus.BAD_REQUEST,
+            'MEDIA_NOT_FOUND',
+            'Media not found',
+          );
         }
 
-        const mediaByPublicId = new Map(mediaObjects.map(media => [media.publicId, media]));
+        const mediaByPublicId = new Map(
+          mediaObjects.map((media) => [media.publicId, media]),
+        );
         const orderedMedia = mediaPublicIds
-          .map(publicId => mediaByPublicId.get(publicId))
+          .map((publicId) => mediaByPublicId.get(publicId))
           .filter((media): media is MediaObjectEntity => Boolean(media));
 
         const attachments = orderedMedia.map((media, index) =>
@@ -101,7 +115,11 @@ export class PostService {
         relations: ['author', 'attachments', 'attachments.media'],
       });
       if (!post) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'POST_NOT_FOUND',
+          'Post not found',
+        );
       }
 
       const originalPostsMap = await this.loadOriginalPosts([post]);
@@ -111,19 +129,34 @@ export class PostService {
     }
   }
 
-  async getNewsFeed(after?: string, limit?: number): Promise<PostResponseDto[]> {
+  async getNewsFeed(
+    after?: string,
+    limit?: number,
+  ): Promise<PostResponseDto[]> {
     try {
-      const queryBuilder = this.createBasePostQuery().take(this.normalizeLimit(limit));
+      const queryBuilder = this.createBasePostQuery().take(
+        this.normalizeLimit(limit),
+      );
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
-      return posts.map(post => this.toPostResponse(post, false, originalPostsMap));
+      return posts.map((post) =>
+        this.toPostResponse(post, false, originalPostsMap),
+      );
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_NEWS_FEED_FAILED', 'Failed to retrieve news feed');
+      this.rethrowOrWrap(
+        error,
+        'GET_NEWS_FEED_FAILED',
+        'Failed to retrieve news feed',
+      );
     }
   }
 
-  async getPostsByUserId(userId: string, after?: string, limit?: number): Promise<PostResponseDto[]> {
+  async getPostsByUserId(
+    userId: string,
+    after?: string,
+    limit?: number,
+  ): Promise<PostResponseDto[]> {
     try {
       const queryBuilder = this.createBasePostQuery()
         .where('author.id = :userId', { userId })
@@ -132,16 +165,30 @@ export class PostService {
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
-      return posts.map(post => this.toPostResponse(post, false, originalPostsMap));
+      return posts.map((post) =>
+        this.toPostResponse(post, false, originalPostsMap),
+      );
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_POSTS_BY_USER_ID_FAILED', 'Failed to retrieve posts');
+      this.rethrowOrWrap(
+        error,
+        'GET_POSTS_BY_USER_ID_FAILED',
+        'Failed to retrieve posts',
+      );
     }
   }
 
-  async getSavedPosts(userId: string, after?: string, limit?: number): Promise<PostResponseDto[]> {
+  async getSavedPosts(
+    userId: string,
+    after?: string,
+    limit?: number,
+  ): Promise<PostResponseDto[]> {
     try {
       if (!userId) {
-        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+        throw new CustomException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'Unauthorized',
+        );
       }
 
       const queryBuilder = this.createBasePostQuery()
@@ -152,13 +199,23 @@ export class PostService {
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
-      return posts.map(post => this.toPostResponse(post, false, originalPostsMap));
+      return posts.map((post) =>
+        this.toPostResponse(post, false, originalPostsMap),
+      );
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_SAVED_POSTS_FAILED', 'Failed to retrieve saved posts');
+      this.rethrowOrWrap(
+        error,
+        'GET_SAVED_POSTS_FAILED',
+        'Failed to retrieve saved posts',
+      );
     }
   }
 
-  async getPostComments(postId: string, page?: number, size?: number): Promise<CommentResponseDto[]> {
+  async getPostComments(
+    postId: string,
+    page?: number,
+    size?: number,
+  ): Promise<CommentResponseDto[]> {
     try {
       const normalizedPage = Math.max(0, page ?? 0);
       const normalizedSize = Math.min(Math.max(size ?? 20, 1), 50);
@@ -171,21 +228,28 @@ export class PostService {
         take: normalizedSize,
       });
 
-      return comments.map(comment => ({
+      return comments.map((comment) => ({
         id: String(comment.id),
         postId: comment.post.id,
         userId: comment.user.id,
         displayName: comment.user.displayName?.trim() || comment.user.username,
         avatarUrl: comment.user.avatarUrl ?? '',
         content: comment.content ?? '',
-        createdAt: comment.createdAt?.toISOString?.() ?? new Date().toISOString(),
+        createdAt:
+          comment.createdAt?.toISOString?.() ?? new Date().toISOString(),
         likeCount: 0,
-        parentCommentId: comment.parentComment ? String(comment.parentComment.id) : null,
+        parentCommentId: comment.parentComment
+          ? String(comment.parentComment.id)
+          : null,
         mediaUrl: comment.media?.secureUrl ?? null,
         mediaType: comment.media?.resourceType?.toUpperCase() ?? null,
       }));
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_POST_COMMENTS_FAILED', 'Failed to retrieve comments');
+      this.rethrowOrWrap(
+        error,
+        'GET_POST_COMMENTS_FAILED',
+        'Failed to retrieve comments',
+      );
     }
   }
 
@@ -196,7 +260,9 @@ export class PostService {
         .leftJoinAndSelect('post.author', 'author')
         .leftJoinAndSelect('post.attachments', 'attachments')
         .leftJoinAndSelect('attachments.media', 'media')
-        .where('LOWER(media.resourceType) = :resourceType', { resourceType: 'video' })
+        .where('LOWER(media.resourceType) = :resourceType', {
+          resourceType: 'video',
+        })
         .orderBy('post.createdAt', 'DESC')
         .addOrderBy('post.id', 'DESC')
         .take(this.normalizeLimit(limit));
@@ -204,15 +270,25 @@ export class PostService {
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
-      return posts.map(post => this.toPostResponse(post, true, originalPostsMap));
+      return posts.map((post) =>
+        this.toPostResponse(post, true, originalPostsMap),
+      );
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_VIDEOS_FAILED', 'Failed to retrieve videos');
+      this.rethrowOrWrap(
+        error,
+        'GET_VIDEOS_FAILED',
+        'Failed to retrieve videos',
+      );
     }
   }
 
   private async ensureVideoPost(postId: string, userId: string): Promise<void> {
     if (!userId) {
-      throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+      throw new CustomException(
+        HttpStatus.UNAUTHORIZED,
+        'UNAUTHORIZED',
+        'Unauthorized',
+      );
     }
 
     const post = await this.postRepository.findOne({
@@ -220,21 +296,37 @@ export class PostService {
       relations: ['attachments', 'attachments.media'],
     });
     if (!post) {
-      throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+      throw new CustomException(
+        HttpStatus.NOT_FOUND,
+        'POST_NOT_FOUND',
+        'Post not found',
+      );
     }
 
     const hasVideo = (post.attachments ?? []).some(
-      att => att.media?.resourceType?.toUpperCase() === EMediaType.VIDEO,
+      (att) => att.media?.resourceType?.toUpperCase() === EMediaType.VIDEO,
     );
     if (!hasVideo) {
-      throw new CustomException(HttpStatus.BAD_REQUEST, 'NOT_A_VIDEO_POST', 'Post is not a video');
+      throw new CustomException(
+        HttpStatus.BAD_REQUEST,
+        'NOT_A_VIDEO_POST',
+        'Post is not a video',
+      );
     }
   }
 
-  async createComment(postId: string, userId: string, dto: CreateCommentDto): Promise<void> {
+  async createComment(
+    postId: string,
+    userId: string,
+    dto: CreateCommentDto,
+  ): Promise<void> {
     try {
       if (!userId) {
-        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+        throw new CustomException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'Unauthorized',
+        );
       }
 
       const content = dto.content?.trim() ?? '';
@@ -248,7 +340,11 @@ export class PostService {
 
       const post = await this.postRepository.findOne({ where: { id: postId } });
       if (!post) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'POST_NOT_FOUND',
+          'Post not found',
+        );
       }
 
       let parentComment: PostCommentEntity | null = null;
@@ -266,15 +362,25 @@ export class PostService {
           where: { id: parentId, post: { id: postId } },
         });
         if (!parentComment) {
-          throw new CustomException(HttpStatus.NOT_FOUND, 'PARENT_COMMENT_NOT_FOUND', 'Parent comment not found');
+          throw new CustomException(
+            HttpStatus.NOT_FOUND,
+            'PARENT_COMMENT_NOT_FOUND',
+            'Parent comment not found',
+          );
         }
       }
 
       let media: MediaObjectEntity | null = null;
       if (dto.mediaId) {
-        media = await this.mediaObjectRepository.findOne({ where: { publicId: dto.mediaId } });
+        media = await this.mediaObjectRepository.findOne({
+          where: { publicId: dto.mediaId },
+        });
         if (!media) {
-          throw new CustomException(HttpStatus.BAD_REQUEST, 'MEDIA_NOT_FOUND', 'Media not found');
+          throw new CustomException(
+            HttpStatus.BAD_REQUEST,
+            'MEDIA_NOT_FOUND',
+            'Media not found',
+          );
         }
       }
 
@@ -294,29 +400,49 @@ export class PostService {
         .where('id = :postId', { postId })
         .execute();
     } catch (error) {
-      this.rethrowOrWrap(error, 'CREATE_COMMENT_FAILED', 'Failed to create comment');
+      this.rethrowOrWrap(
+        error,
+        'CREATE_COMMENT_FAILED',
+        'Failed to create comment',
+      );
     }
   }
 
-  async createVideoComment(postId: string, userId: string, dto: CreateCommentDto): Promise<void> {
+  async createVideoComment(
+    postId: string,
+    userId: string,
+    dto: CreateCommentDto,
+  ): Promise<void> {
     try {
       await this.ensureVideoPost(postId, userId);
 
       await this.createComment(postId, userId, dto);
     } catch (error) {
-      this.rethrowOrWrap(error, 'CREATE_VIDEO_COMMENT_FAILED', 'Failed to create video comment');
+      this.rethrowOrWrap(
+        error,
+        'CREATE_VIDEO_COMMENT_FAILED',
+        'Failed to create video comment',
+      );
     }
   }
 
   async toggleLike(postId: string, userId: string): Promise<void> {
     try {
       if (!userId) {
-        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+        throw new CustomException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'Unauthorized',
+        );
       }
 
       const post = await this.postRepository.findOne({ where: { id: postId } });
       if (!post) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'POST_NOT_FOUND',
+          'Post not found',
+        );
       }
 
       const existingLike = await this.postLikeRepository.findOne({
@@ -355,19 +481,34 @@ export class PostService {
 
       await this.toggleLike(postId, userId);
     } catch (error) {
-      this.rethrowOrWrap(error, 'TOGGLE_LIKE_VIDEO_FAILED', 'Failed to like video');
+      this.rethrowOrWrap(
+        error,
+        'TOGGLE_LIKE_VIDEO_FAILED',
+        'Failed to like video',
+      );
     }
   }
 
-  async toggleSave(postId: string, userId: string): Promise<{ saved: boolean }> {
+  async toggleSave(
+    postId: string,
+    userId: string,
+  ): Promise<{ saved: boolean }> {
     try {
       if (!userId) {
-        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+        throw new CustomException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'Unauthorized',
+        );
       }
 
       const post = await this.postRepository.findOne({ where: { id: postId } });
       if (!post) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'POST_NOT_FOUND',
+          'Post not found',
+        );
       }
 
       const existingSave = await this.postSaveRepository.findOne({
@@ -393,20 +534,30 @@ export class PostService {
     }
   }
 
-
-  async toggleSaveVideo(postId: string, userId: string): Promise<{ saved: boolean }> {
+  async toggleSaveVideo(
+    postId: string,
+    userId: string,
+  ): Promise<{ saved: boolean }> {
     try {
       await this.ensureVideoPost(postId, userId);
       return this.toggleSave(postId, userId);
     } catch (error) {
-      this.rethrowOrWrap(error, 'TOGGLE_SAVE_VIDEO_FAILED', 'Failed to save video');
+      this.rethrowOrWrap(
+        error,
+        'TOGGLE_SAVE_VIDEO_FAILED',
+        'Failed to save video',
+      );
     }
   }
 
   async sharePost(postId: string, userId: string): Promise<{ postId: string }> {
     try {
       if (!userId) {
-        throw new CustomException(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+        throw new CustomException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'Unauthorized',
+        );
       }
 
       const originalPost = await this.postRepository.findOne({
@@ -414,7 +565,11 @@ export class PostService {
         relations: ['attachments', 'attachments.media'],
       });
       if (!originalPost) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'POST_NOT_FOUND',
+          'Post not found',
+        );
       }
 
       const sharedPost = this.postRepository.create({
@@ -451,7 +606,10 @@ export class PostService {
     }
   }
 
-  async shareVideo(postId: string, userId: string): Promise<{ postId: string }> {
+  async shareVideo(
+    postId: string,
+    userId: string,
+  ): Promise<{ postId: string }> {
     try {
       await this.ensureVideoPost(postId, userId);
       return this.sharePost(postId, userId);
@@ -459,7 +617,6 @@ export class PostService {
       this.rethrowOrWrap(error, 'SHARE_VIDEO_FAILED', 'Failed to share video');
     }
   }
-
 
   private createBasePostQuery(): SelectQueryBuilder<PostEntity> {
     return this.postRepository
@@ -548,8 +705,16 @@ export class PostService {
       .toLowerCase();
   }
 
-  private async loadOriginalPosts(posts: PostEntity[]): Promise<Map<string, PostEntity>> {
-    const originalPostIds = [...new Set(posts.map(post => post.originalPostId).filter((id): id is string => Boolean(id)))];
+  private async loadOriginalPosts(
+    posts: PostEntity[],
+  ): Promise<Map<string, PostEntity>> {
+    const originalPostIds = [
+      ...new Set(
+        posts
+          .map((post) => post.originalPostId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
     if (originalPostIds.length === 0) {
       return new Map<string, PostEntity>();
     }
@@ -562,27 +727,34 @@ export class PostService {
       .where('post.id IN (:...originalPostIds)', { originalPostIds })
       .getMany();
 
-    return new Map(originalPosts.map(originalPost => [originalPost.id, originalPost]));
+    return new Map(
+      originalPosts.map((originalPost) => [originalPost.id, originalPost]),
+    );
   }
 
   private mapPostMedia(
     post: PostEntity,
     preferVideo = false,
-  ): { media: PostMediaResponseDto[]; firstMedia: PostMediaResponseDto | undefined } {
-    const sortedAttachments = [...(post.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  ): {
+    media: PostMediaResponseDto[];
+    firstMedia: PostMediaResponseDto | undefined;
+  } {
+    const sortedAttachments = [...(post.attachments ?? [])].sort(
+      (a, b) => a.sortOrder - b.sortOrder,
+    );
     const mappedMedia: PostMediaResponseDto[] = sortedAttachments
-      .map(attachment => attachment.media)
+      .map((attachment) => attachment.media)
       .filter((media): media is MediaObjectEntity => Boolean(media))
-      .map(media => ({
+      .map((media) => ({
         cdnUrl: media.secureUrl ?? '',
         kind: media.resourceType?.toUpperCase?.() ?? 'IMAGE',
       }))
-      .filter(item => item.cdnUrl);
+      .filter((item) => item.cdnUrl);
 
     const orderedMedia = preferVideo
       ? [
-          ...mappedMedia.filter(item => item.kind === 'VIDEO'),
-          ...mappedMedia.filter(item => item.kind !== 'VIDEO'),
+          ...mappedMedia.filter((item) => item.kind === 'VIDEO'),
+          ...mappedMedia.filter((item) => item.kind !== 'VIDEO'),
         ]
       : mappedMedia;
 
@@ -601,7 +773,7 @@ export class PostService {
       kind: firstMedia?.kind ?? 'TEXT',
       cdnUrl: firstMedia?.cdnUrl ?? '',
       media,
-      mediaUrls: media.map(item => item.cdnUrl),
+      mediaUrls: media.map((item) => item.cdnUrl),
       createdAt: post.createdAt.toISOString(),
     };
   }
@@ -633,7 +805,7 @@ export class PostService {
       shareCount: post.shareCount,
       cdnUrl: firstMedia?.cdnUrl ?? '',
       media,
-      mediaUrls: media.map(item => item.cdnUrl),
+      mediaUrls: media.map((item) => item.cdnUrl),
     };
   }
 

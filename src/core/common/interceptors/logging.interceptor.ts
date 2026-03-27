@@ -1,4 +1,10 @@
-import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  Logger,
+  NestInterceptor,
+} from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
@@ -19,7 +25,7 @@ export class LoggingInterceptor implements NestInterceptor {
           const responseTime = Date.now() - startedAt;
           this.logger.log(`${method} ${url} ${statusCode} - ${responseTime}ms`);
         },
-        error: err => {
+        error: (err) => {
           const responseTime = Date.now() - startedAt;
           const detail = err instanceof Error ? err.message : String(err);
           this.logger.error(`${method} ${url} - ${responseTime}ms`, detail);

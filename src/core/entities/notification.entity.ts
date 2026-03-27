@@ -18,7 +18,7 @@ export class NotificationEntity {
 
   @Column({ type: 'text' })
   content: string;
-  
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   url?: string | null;
 
@@ -31,6 +31,8 @@ export class NotificationEntity {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createAt: Date;
 
-  @ManyToOne(() => UserEntity, user => user.notifications, { onDelete: 'CASCADE' })
+  @ManyToOne(() => UserEntity, (user) => user.notifications, {
+    onDelete: 'CASCADE',
+  })
   user: UserEntity;
 }

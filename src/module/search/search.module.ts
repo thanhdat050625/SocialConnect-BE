@@ -8,7 +8,10 @@ import { SearchController } from './search.controller';
 import { SearchService } from './search.service';
 
 @Module({
-  imports: [AuthModule, TypeOrmModule.forFeature([UserEntity, PostEntity, FriendEntity])],
+  imports: [
+    AuthModule,
+    TypeOrmModule.forFeature([UserEntity, PostEntity, FriendEntity]),
+  ],
   controllers: [SearchController],
   providers: [SearchService],
 })

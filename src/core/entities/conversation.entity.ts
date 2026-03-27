@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany, ManyToMany, JoinTable } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+  ManyToMany,
+  JoinTable,
+} from 'typeorm';
 import { MessageEntity } from './message.entity';
 import { UserEntity } from './user.entity';
 
@@ -19,10 +26,14 @@ export class ConversationEntity {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createAt: Date;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', onUpdate: 'CURRENT_TIMESTAMP' })
+  @Column({
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+    onUpdate: 'CURRENT_TIMESTAMP',
+  })
   updateAt: Date;
 
-  @OneToMany(() => MessageEntity, message => message.conversation)
+  @OneToMany(() => MessageEntity, (message) => message.conversation)
   messages: MessageEntity[];
 
   @ManyToMany(() => UserEntity)

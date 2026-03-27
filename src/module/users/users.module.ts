@@ -7,7 +7,10 @@ import { FriendEntity } from '../../core/entities/friend.entity';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserEntity, FriendEntity]), NotificationsModule],
+  imports: [
+    TypeOrmModule.forFeature([UserEntity, FriendEntity]),
+    NotificationsModule,
+  ],
   controllers: [UsersController],
   providers: [UserService],
   exports: [UserService],

@@ -22,7 +22,10 @@ export class NotificationsService {
     private readonly notificationRepository: Repository<NotificationEntity>,
   ) {}
 
-  async createNotification(input: CreateNotificationInput, manager?: EntityManager) {
+  async createNotification(
+    input: CreateNotificationInput,
+    manager?: EntityManager,
+  ) {
     const repository = manager
       ? manager.getRepository(NotificationEntity)
       : this.notificationRepository;
@@ -40,11 +43,19 @@ export class NotificationsService {
     return repository.save(notification);
   }
 
-  async createSystemNotification(input: CreateNotificationInput, manager?: EntityManager) {
+  async createSystemNotification(
+    input: CreateNotificationInput,
+    manager?: EntityManager,
+  ) {
     return this.createNotification(input, manager);
   }
 
-  async getMyNotifications(userId: string, limit = 20, offset = 0, isRead?: boolean) {
+  async getMyNotifications(
+    userId: string,
+    limit = 20,
+    offset = 0,
+    isRead?: boolean,
+  ) {
     const where: FindOptionsWhere<NotificationEntity> = {
       user: { id: userId } as UserEntity,
     };

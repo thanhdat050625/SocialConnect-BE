@@ -28,13 +28,22 @@ export class MessagesService {
 
   async sendMessage(userId: string, dto: SendMessageDto) {
     try {
-      await this.conversationsService.ensureParticipant(dto.conversationId, userId);
+      await this.conversationsService.ensureParticipant(
+        dto.conversationId,
+        userId,
+      );
       const mediaPublicIds = dto.mediaPublicIds ?? [];
       const text = dto.text?.trim() ?? '';
-      const type = dto.type ?? (mediaPublicIds.length > 0 ? EMessageType.MEDIA : EMessageType.TEXT);
+      const type =
+        dto.type ??
+        (mediaPublicIds.length > 0 ? EMessageType.MEDIA : EMessageType.TEXT);
 
       if (!text && mediaPublicIds.length === 0) {
-        throw new CustomException(HttpStatus.BAD_REQUEST, 'MESSAGE_CONTENT_REQUIRED', 'Message content is required');
+        throw new CustomException(
+          HttpStatus.BAD_REQUEST,
+          'MESSAGE_CONTENT_REQUIRED',
+          'Message content is required',
+        );
       }
 
       const message = this.messageRepository.create({
@@ -47,14 +56,22 @@ export class MessagesService {
       const savedMessage = await this.messageRepository.save(message);
 
       if (mediaPublicIds.length > 0) {
-        const mediaObjects = await this.mediaRepository.findBy({ publicId: In(mediaPublicIds) });
+        const mediaObjects = await this.mediaRepository.findBy({
+          publicId: In(mediaPublicIds),
+        });
         if (mediaObjects.length === 0) {
-          throw new CustomException(HttpStatus.BAD_REQUEST, 'MEDIA_NOT_FOUND', 'Media not found');
+          throw new CustomException(
+            HttpStatus.BAD_REQUEST,
+            'MEDIA_NOT_FOUND',
+            'Media not found',
+          );
         }
 
-        const mediaByPublicId = new Map(mediaObjects.map(item => [item.publicId, item]));
+        const mediaByPublicId = new Map(
+          mediaObjects.map((item) => [item.publicId, item]),
+        );
         const orderedMedia = mediaPublicIds
-          .map(publicId => mediaByPublicId.get(publicId))
+          .map((publicId) => mediaByPublicId.get(publicId))
           .filter((media): media is MediaObjectEntity => Boolean(media));
 
         const attachments = orderedMedia.map((media, index) =>
@@ -67,23 +84,38 @@ export class MessagesService {
         await this.messageAttachmentRepository.save(attachments);
       }
 
-      await this.conversationsService.markLastMessage(dto.conversationId, savedMessage.id);
+      await this.conversationsService.markLastMessage(
+        dto.conversationId,
+        savedMessage.id,
+      );
 
       const fullMessage = await this.messageRepository.findOne({
         where: { id: savedMessage.id },
         relations: ['sender', 'attachments', 'attachments.media'],
       });
       if (!fullMessage) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'MESSAGE_NOT_FOUND', 'Message not found after send');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'MESSAGE_NOT_FOUND',
+          'Message not found after send',
+        );
       }
 
       return this.toMessageResponse(fullMessage);
     } catch (error) {
-      this.rethrowOrWrap(error, 'SEND_MESSAGE_FAILED', 'Failed to send message');
+      this.rethrowOrWrap(
+        error,
+        'SEND_MESSAGE_FAILED',
+        'Failed to send message',
+      );
     }
   }
 
-  async getMessages(userId: string, conversationId: string, query: GetMessagesDto) {
+  async getMessages(
+    userId: string,
+    conversationId: string,
+    query: GetMessagesDto,
+  ) {
     try {
       await this.conversationsService.ensureParticipant(conversationId, userId);
 
@@ -100,7 +132,7 @@ export class MessagesService {
       });
 
       return {
-        messages: messages.map(message => this.toMessageResponse(message)),
+        messages: messages.map((message) => this.toMessageResponse(message)),
         meta: {
           totalItems,
           itemCount: messages.length,
@@ -110,7 +142,11 @@ export class MessagesService {
         },
       };
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_MESSAGES_FAILED', 'Failed to retrieve messages');
+      this.rethrowOrWrap(
+        error,
+        'GET_MESSAGES_FAILED',
+        'Failed to retrieve messages',
+      );
     }
   }
 
@@ -121,10 +157,18 @@ export class MessagesService {
         relations: ['sender', 'conversation'],
       });
       if (!message) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'MESSAGE_NOT_FOUND', 'Message not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'MESSAGE_NOT_FOUND',
+          'Message not found',
+        );
       }
       if (message.sender.id !== userId) {
-        throw new CustomException(HttpStatus.FORBIDDEN, 'FORBIDDEN', 'Cannot recall this message');
+        throw new CustomException(
+          HttpStatus.FORBIDDEN,
+          'FORBIDDEN',
+          'Cannot recall this message',
+        );
       }
 
       message.isRecall = true;
@@ -136,11 +180,19 @@ export class MessagesService {
         isRecall: true,
       };
     } catch (error) {
-      this.rethrowOrWrap(error, 'RECALL_MESSAGE_FAILED', 'Failed to recall message');
+      this.rethrowOrWrap(
+        error,
+        'RECALL_MESSAGE_FAILED',
+        'Failed to recall message',
+      );
     }
   }
 
-  async getMessageContext(userId: string, conversationId: string, messageId: string) {
+  async getMessageContext(
+    userId: string,
+    conversationId: string,
+    messageId: string,
+  ) {
     try {
       await this.conversationsService.ensureParticipant(conversationId, userId);
 
@@ -149,7 +201,11 @@ export class MessagesService {
         relations: ['sender', 'attachments', 'attachments.media'],
       });
       if (!targetMessage) {
-        throw new CustomException(HttpStatus.NOT_FOUND, 'MESSAGE_NOT_FOUND', 'Message not found');
+        throw new CustomException(
+          HttpStatus.NOT_FOUND,
+          'MESSAGE_NOT_FOUND',
+          'Message not found',
+        );
       }
 
       const olderMessages = await this.messageRepository.find({
@@ -174,31 +230,40 @@ export class MessagesService {
 
       return {
         messages: [
-          ...newerMessages.reverse().map(message => this.toMessageResponse(message)),
+          ...newerMessages
+            .reverse()
+            .map((message) => this.toMessageResponse(message)),
           this.toMessageResponse(targetMessage),
-          ...olderMessages.map(message => this.toMessageResponse(message)),
+          ...olderMessages.map((message) => this.toMessageResponse(message)),
         ],
       };
     } catch (error) {
-      this.rethrowOrWrap(error, 'GET_MESSAGE_CONTEXT_FAILED', 'Failed to retrieve message context');
+      this.rethrowOrWrap(
+        error,
+        'GET_MESSAGE_CONTEXT_FAILED',
+        'Failed to retrieve message context',
+      );
     }
   }
 
   private toMessageResponse(message: MessageEntity) {
-    const sortedAttachments = [...(message.attachments ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+    const sortedAttachments = [...(message.attachments ?? [])].sort(
+      (a, b) => a.sortOrder - b.sortOrder,
+    );
     return {
       id: message.id,
       type: message.type,
-      text: message.isRecall ? '' : message.text ?? '',
+      text: message.isRecall ? '' : (message.text ?? ''),
       isRecall: message.isRecall,
       createAt: message.createAt.toISOString(),
       replyToMessageId: message.replyToMessageId ?? null,
       sender: {
         id: message.sender.id,
-        displayName: message.sender.displayName?.trim() || message.sender.username,
+        displayName:
+          message.sender.displayName?.trim() || message.sender.username,
         avatarUrl: message.sender.avatarUrl ?? null,
       },
-      media: sortedAttachments.map(attachment => ({
+      media: sortedAttachments.map((attachment) => ({
         publicId: attachment.media.publicId,
         secureUrl: attachment.media.secureUrl,
         type: attachment.media.resourceType?.toUpperCase() ?? 'MEDIA',

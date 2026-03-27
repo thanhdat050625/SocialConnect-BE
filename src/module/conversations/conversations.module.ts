@@ -8,7 +8,10 @@ import { ConversationsController } from './conversations.controller';
 import { ConversationsService } from './conversations.service';
 
 @Module({
-  imports: [AuthModule, TypeOrmModule.forFeature([ConversationEntity, UserEntity, MessageEntity])],
+  imports: [
+    AuthModule,
+    TypeOrmModule.forFeature([ConversationEntity, UserEntity, MessageEntity]),
+  ],
   controllers: [ConversationsController],
   providers: [ConversationsService],
   exports: [ConversationsService],

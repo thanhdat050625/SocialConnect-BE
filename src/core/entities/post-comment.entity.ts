@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  JoinColumn,
+} from 'typeorm';
 import { UserEntity } from './user.entity';
 import { PostEntity } from './post.entity';
 import { MediaObjectEntity } from './media-object.entity';
@@ -14,16 +21,19 @@ export class PostCommentEntity {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
 
-  @ManyToOne(() => UserEntity, user => user.comments, { onDelete: 'CASCADE' })
+  @ManyToOne(() => UserEntity, (user) => user.comments, { onDelete: 'CASCADE' })
   user: UserEntity;
 
-  @ManyToOne(() => PostEntity, post => post.comments, { onDelete: 'CASCADE' })
+  @ManyToOne(() => PostEntity, (post) => post.comments, { onDelete: 'CASCADE' })
   post: PostEntity;
 
-  @ManyToOne(() => PostCommentEntity, comment => comment.replies, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => PostCommentEntity, (comment) => comment.replies, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
   parentComment: PostCommentEntity | null;
 
-  @OneToMany(() => PostCommentEntity, comment => comment.parentComment)
+  @OneToMany(() => PostCommentEntity, (comment) => comment.parentComment)
   replies: PostCommentEntity[];
 
   @ManyToOne(() => MediaObjectEntity, { nullable: true, onDelete: 'SET NULL' })

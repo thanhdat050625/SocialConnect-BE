@@ -20,15 +20,23 @@ export class MediaService {
     private readonly mediaRepository: Repository<MediaObjectEntity>,
   ) {
     cloudinary.config({
-      cloud_name: this.configService.get<string>(ENV_VARS.CLOUDINARY_CLOUD_NAME) as string,
-      api_key: this.configService.get<string>(ENV_VARS.CLOUDINARY_API_KEY) as string,
-      api_secret: this.configService.get<string>(ENV_VARS.CLOUDINARY_API_SECRET) as string,
+      cloud_name: this.configService.get<string>(
+        ENV_VARS.CLOUDINARY_CLOUD_NAME,
+      ) as string,
+      api_key: this.configService.get<string>(
+        ENV_VARS.CLOUDINARY_API_KEY,
+      ) as string,
+      api_secret: this.configService.get<string>(
+        ENV_VARS.CLOUDINARY_API_SECRET,
+      ) as string,
     });
   }
 
   getUploadSignature() {
     const timestamp = Math.round(Date.now() / 1000);
-    const folderName = this.configService.get<string>(ENV_VARS.CLOUDINARY_FOLDER) as string;
+    const folderName = this.configService.get<string>(
+      ENV_VARS.CLOUDINARY_FOLDER,
+    ) as string;
     const tags = 'tmp';
     const signature = cloudinary.utils.api_sign_request(
       { timestamp, folder: folderName, tags },
@@ -40,7 +48,9 @@ export class MediaService {
       timestamp,
       folder: folderName,
       api_key: this.configService.get<string>(ENV_VARS.CLOUDINARY_API_KEY),
-      cloud_name: this.configService.get<string>(ENV_VARS.CLOUDINARY_CLOUD_NAME),
+      cloud_name: this.configService.get<string>(
+        ENV_VARS.CLOUDINARY_CLOUD_NAME,
+      ),
       tags,
     };
   }
@@ -49,7 +59,11 @@ export class MediaService {
     try {
       const secureUrl = dto.secure_url ?? dto.url;
       if (!secureUrl) {
-        throw new CustomException(HttpStatus.BAD_REQUEST, 'MEDIA_URL_REQUIRED', 'Media URL is required');
+        throw new CustomException(
+          HttpStatus.BAD_REQUEST,
+          'MEDIA_URL_REQUIRED',
+          'Media URL is required',
+        );
       }
 
       const finalResourceType =
@@ -75,15 +89,26 @@ export class MediaService {
       await this.mediaRepository.save(newMedia);
 
       cloudinary.uploader
-        .remove_tag('tmp', [dto.public_id], { resource_type: dto.resource_type })
-        .catch(err => {
-          const detail = err instanceof Error ? err.message : JSON.stringify(err);
-          this.logger.warn(`Cannot remove tmp tag for ${dto.public_id}: ${detail}`);
+        .remove_tag('tmp', [dto.public_id], {
+          resource_type: dto.resource_type,
+        })
+        .catch((err) => {
+          const detail =
+            err instanceof Error ? err.message : JSON.stringify(err);
+          this.logger.warn(
+            `Cannot remove tmp tag for ${dto.public_id}: ${detail}`,
+          );
         });
 
-      return new ApiResponse(true, 'Media metadata saved', { id: newMedia.publicId });
+      return new ApiResponse(true, 'Media metadata saved', {
+        id: newMedia.publicId,
+      });
     } catch (error) {
-      this.rethrowOrWrap(error, 'SAVE_MEDIA_FAILED', 'Failed to save media metadata');
+      this.rethrowOrWrap(
+        error,
+        'SAVE_MEDIA_FAILED',
+        'Failed to save media metadata',
+      );
     }
   }
 
@@ -94,8 +119,12 @@ export class MediaService {
   }> {
     try {
       const [imageResult, videoResult, rawResult] = await Promise.all([
-        cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'image' }),
-        cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'video' }),
+        cloudinary.api.delete_resources_by_tag('tmp', {
+          resource_type: 'image',
+        }),
+        cloudinary.api.delete_resources_by_tag('tmp', {
+          resource_type: 'video',
+        }),
         cloudinary.api.delete_resources_by_tag('tmp', { resource_type: 'raw' }),
       ]);
 
@@ -105,13 +134,19 @@ export class MediaService {
         raws: rawResult.deleted,
       };
     } catch (error) {
-      this.rethrowOrWrap(error, 'CLEANUP_FAILED', 'Failed to cleanup temporary media');
+      this.rethrowOrWrap(
+        error,
+        'CLEANUP_FAILED',
+        'Failed to cleanup temporary media',
+      );
     }
   }
 
   @Cron(CronExpression.EVERY_3_HOURS)
   async handleCronCleanup() {
-    this.logger.log('[CRON] Triggering cleanup for temporary Cloudinary assets');
+    this.logger.log(
+      '[CRON] Triggering cleanup for temporary Cloudinary assets',
+    );
     await this.cleanupTemporaryMedia();
   }
 
