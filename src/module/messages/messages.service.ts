@@ -24,7 +24,7 @@ export class MessagesService {
     @InjectRepository(MediaObjectEntity)
     private readonly mediaRepository: Repository<MediaObjectEntity>,
     private readonly conversationsService: ConversationsService,
-  ) {}
+  ) { }
 
   async sendMessage(userId: string, dto: SendMessageDto) {
     try {
@@ -99,7 +99,15 @@ export class MessagesService {
         );
       }
 
-      return this.toMessageResponse(fullMessage);
+      let repliedMessage: MessageEntity | undefined = undefined;
+      if (fullMessage.replyToMessageId) {
+        repliedMessage = await this.messageRepository.findOne({
+          where: { id: fullMessage.replyToMessageId },
+          relations: ['sender'],
+        }) || undefined;
+      }
+
+      return this.toMessageResponse(fullMessage, repliedMessage);
     } catch (error) {
       this.rethrowOrWrap(
         error,
@@ -129,8 +137,21 @@ export class MessagesService {
         take: limit,
       });
 
+      const replyIds = [...new Set(messages.map(m => m.replyToMessageId).filter(id => id))] as string[];
+      let repliedMessagesMap = new Map<string, MessageEntity>();
+
+      if (replyIds.length > 0) {
+        const repliedMessages = await this.messageRepository.find({
+          where: { id: In(replyIds) },
+          relations: ['sender']
+        });
+        repliedMessagesMap = new Map(repliedMessages.map(m => [m.id, m]));
+      }
+
       return {
-        messages: messages.map((message) => this.toMessageResponse(message)),
+        messages: messages.map((message) =>
+          this.toMessageResponse(message, repliedMessagesMap.get(message.replyToMessageId ?? ''))
+        ),
         meta: {
           totalItems,
           itemCount: messages.length,
@@ -284,14 +305,27 @@ export class MessagesService {
         take: 15,
       });
 
+      const allMessages = [
+        ...newerMessages.reverse(),
+        targetMessage,
+        ...olderMessages,
+      ];
+
+      const replyIds = [...new Set(allMessages.map(m => m.replyToMessageId).filter(id => id))] as string[];
+      let repliedMessagesMap = new Map<string, MessageEntity>();
+
+      if (replyIds.length > 0) {
+        const repliedMessages = await this.messageRepository.find({
+          where: { id: In(replyIds) },
+          relations: ['sender']
+        });
+        repliedMessagesMap = new Map(repliedMessages.map(m => [m.id, m]));
+      }
+
       return {
-        messages: [
-          ...newerMessages
-            .reverse()
-            .map((message) => this.toMessageResponse(message)),
-          this.toMessageResponse(targetMessage),
-          ...olderMessages.map((message) => this.toMessageResponse(message)),
-        ],
+        messages: allMessages.map((message) => 
+          this.toMessageResponse(message, repliedMessagesMap.get(message.replyToMessageId ?? ''))
+        ),
       };
     } catch (error) {
       this.rethrowOrWrap(
@@ -320,7 +354,7 @@ export class MessagesService {
     }
   }
 
-  private toMessageResponse(message: MessageEntity) {
+  private toMessageResponse(message: MessageEntity, repliedMessage?: MessageEntity) {
     const sortedAttachments = [...(message.attachments ?? [])].sort(
       (a, b) => a.sortOrder - b.sortOrder,
     );
@@ -331,7 +365,16 @@ export class MessagesService {
       isRecall: message.isRecall,
       isRead: message.isRead,
       createAt: message.createAt.toISOString(),
-      replyToMessageId: message.replyToMessageId ?? null,
+      replyToMessage: repliedMessage ? {
+        id: repliedMessage.id,
+        type: repliedMessage.type,
+        text: repliedMessage.isRecall ? 'Tin nhắn đã bị thu hồi' : (repliedMessage.text ?? ''),
+        isRecall: repliedMessage.isRecall,
+        sender: {
+          id: repliedMessage.sender?.id,
+          displayName: repliedMessage.sender?.displayName?.trim() || repliedMessage.sender?.username || 'Người dùng',
+        }
+      } : null,
       sender: {
         id: message.sender.id,
         displayName:
