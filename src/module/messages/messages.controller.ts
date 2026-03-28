@@ -35,6 +35,19 @@ export class MessagesController {
     );
   }
 
+  @Get(':conversationId/medias')
+  async getConversationMedias(
+    @Req() req: JwtRequest,
+    @Param('conversationId') conversationId: string,
+    @Query() query: GetMessagesDto,
+  ) {
+    return this.messagesService.getConversationMedias(
+      req.user?.sub ?? '',
+      conversationId,
+      query,
+    );
+  }
+
   @Get(':conversationId/context/:messageId')
   async getMessageContext(
     @Req() req: JwtRequest,

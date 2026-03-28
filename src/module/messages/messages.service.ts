@@ -148,6 +148,64 @@ export class MessagesService {
     }
   }
 
+  async getConversationMedias(
+    userId: string,
+    conversationId: string,
+    query: GetMessagesDto,
+  ) {
+    try {
+      await this.conversationsService.ensureParticipant(conversationId, userId);
+
+      const page = query.page ?? 1;
+      const limit = query.limit ?? 20;
+      const skip = (page - 1) * limit;
+
+      const [attachments, totalItems] = await this.messageAttachmentRepository.findAndCount({
+        where: {
+          message: {
+            conversation: { id: conversationId },
+            isRecall: false,
+          },
+          media: {
+            resourceType: In(['image', 'video']),
+            isAudio: false,
+          },
+        },
+        relations: ['message', 'message.sender', 'media'],
+        order: {
+          message: { createAt: 'DESC' },
+          sortOrder: 'ASC',
+        },
+        skip,
+        take: limit,
+      });
+
+      return {
+        medias: attachments.map((attachment) => ({
+          publicId: attachment.media.publicId,
+          secureUrl: attachment.media.secureUrl,
+          type: attachment.media.resourceType?.toUpperCase() ?? 'MEDIA',
+          messageId: attachment.message.id,
+          senderId: attachment.message.sender.id,
+          createAt: attachment.message.createAt.toISOString(),
+        })),
+        meta: {
+          totalItems,
+          itemCount: attachments.length,
+          itemsPerPage: limit,
+          totalPages: Math.ceil(totalItems / limit),
+          currentPage: page,
+        },
+      };
+    } catch (error) {
+      this.rethrowOrWrap(
+        error,
+        'GET_CONVERSATION_MEDIAS_FAILED',
+        'Failed to retrieve conversation medias',
+      );
+    }
+  }
+
   async recallMessage(userId: string, messageId: string) {
     try {
       const message = await this.messageRepository.findOne({
