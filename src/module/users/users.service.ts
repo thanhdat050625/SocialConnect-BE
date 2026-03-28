@@ -435,4 +435,40 @@ export class UserService {
       friends,
     };
   }
+
+  async deleteFriend(userId: string, friendId: string) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException(
+        'User not found in DB (token invalid or DB wiped)',
+      );
+    }
+
+    const relation = await this.friendRepository
+      .createQueryBuilder('friend')
+      .leftJoin('friend.user1', 'user1')
+      .leftJoin('friend.user2', 'user2')
+      .where('(user1.id = :userId AND user2.id = :friendId)', {
+        userId,
+        friendId,
+      })
+      .orWhere('(user1.id = :friendId AND user2.id = :userId)', {
+        userId,
+        friendId,
+      })
+      .andWhere('friend.status = :status', {
+        status: EFriendshipStatus.ACCEPTED,
+      })
+      .getOne();
+
+    if (!relation) {
+      throw new NotFoundException('Friend relationship not found');
+    }
+
+    await this.friendRepository.delete(relation.id);
+    return {
+      success: true,
+      message: 'Friend deleted successfully',
+    };
+  }
 }
