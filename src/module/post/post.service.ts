@@ -333,12 +333,14 @@ export class PostService {
       const posts = await queryBuilder.getMany();
       const originalPostsMap = await this.loadOriginalPosts(posts);
       const likedPostIds = await this.resolveLikedPostIds(posts, viewerUserId);
-      return posts.map((post) =>
-        this.toPostResponse(
-          post,
-          true,
-          originalPostsMap,
-          likedPostIds.has(post.id),
+      return posts.flatMap((post) =>
+        this.expandVideoPostResponse(
+          this.toPostResponse(
+            post,
+            true,
+            originalPostsMap,
+            likedPostIds.has(post.id),
+          ),
         ),
       );
     } catch (error) {
@@ -1213,6 +1215,24 @@ export class PostService {
       media,
       mediaUrls: media.map((item) => item.cdnUrl),
     };
+  }
+
+  private expandVideoPostResponse(post: PostResponseDto): PostResponseDto[] {
+    const videoMedia = (post.media ?? []).filter(
+      (item) => item.kind === 'VIDEO' && item.cdnUrl,
+    );
+
+    if (videoMedia.length === 0) {
+      return [];
+    }
+
+    return videoMedia.map((item) => ({
+      ...post,
+      kind: 'VIDEO',
+      cdnUrl: item.cdnUrl,
+      media: [item],
+      mediaUrls: [item.cdnUrl],
+    }));
   }
 
   private async resolveLikedPostIds(
