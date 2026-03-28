@@ -226,4 +226,10 @@ export class UsersController {
     return this.userService.getOtherUserProfileById(targetUserId, req.user.sub);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Delete('me/friends/:friendId')
+  async deleteFriend(@Req() req: JwtRequest, @Param('friendId') friendId: string) {
+    return this.userService.deleteFriend(req.user.sub, friendId);
+  }
+
 }
