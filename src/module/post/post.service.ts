@@ -2,10 +2,12 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
 import {
+  EFriendshipStatus,
   EMediaType,
   EPostType,
   EPostVisibility,
 } from '../../core/entities/enum.entity';
+import { FriendEntity } from '../../core/entities/friend.entity';
 import { MediaObjectEntity } from '../../core/entities/media-object.entity';
 import { PostAttachmentEntity } from '../../core/entities/post-attachment.entity';
 import { PostCommentAttachmentEntity } from '../../core/entities/post-comment-attachment.entity';
@@ -47,6 +49,8 @@ export class PostService {
     private readonly postSaveRepository: Repository<PostSaveEntity>,
     @InjectRepository(MediaObjectEntity)
     private readonly mediaObjectRepository: Repository<MediaObjectEntity>,
+    @InjectRepository(FriendEntity)
+    private readonly friendRepository: Repository<FriendEntity>,
   ) {}
 
   async createPost(dto: CreatePostDto, jwtUserId?: string) {
@@ -125,8 +129,9 @@ export class PostService {
       if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
+      await this.assertPostVisibleToViewer(post, viewerUserId);
 
-      const originalPostsMap = await this.loadOriginalPosts([post]);
+      const originalPostsMap = await this.loadOriginalPosts([post], viewerUserId);
       const likedPostIds = await this.resolveLikedPostIds([post], viewerUserId);
       return this.toPostResponse(
         post,
@@ -149,10 +154,12 @@ export class PostService {
       const queryBuilder = this.createBasePostQuery({
         includeHiddenByAdmin: includeHiddenForAdmin,
         includeBlockedAuthors: includeHiddenForAdmin,
+        viewerUserId,
+        skipVisibilityFilter: includeHiddenForAdmin,
       }).take(this.normalizeLimit(limit));
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      const originalPostsMap = await this.loadOriginalPosts(posts);
+      const originalPostsMap = await this.loadOriginalPosts(posts, viewerUserId);
       const likedPostIds = await this.resolveLikedPostIds(posts, viewerUserId);
       return posts.map((post) =>
         this.toPostResponse(
@@ -182,13 +189,15 @@ export class PostService {
       const queryBuilder = this.createBasePostQuery({
         includeHiddenByAdmin: includeHiddenForAdmin,
         includeBlockedAuthors: includeHiddenForAdmin,
+        viewerUserId,
+        skipVisibilityFilter: includeHiddenForAdmin,
       })
         .andWhere('author.id = :userId', { userId })
         .take(this.normalizeLimit(limit));
 
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      const originalPostsMap = await this.loadOriginalPosts(posts);
+      const originalPostsMap = await this.loadOriginalPosts(posts, viewerUserId);
       const likedPostIds = await this.resolveLikedPostIds(posts, viewerUserId);
       return posts.map((post) =>
         this.toPostResponse(
@@ -221,14 +230,16 @@ export class PostService {
         );
       }
 
-      const queryBuilder = this.createBasePostQuery()
+      const queryBuilder = this.createBasePostQuery({
+        viewerUserId: userId,
+      })
         .innerJoin('post.saves', 'save')
         .andWhere('save.userId = :userId', { userId })
         .take(this.normalizeLimit(limit));
 
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      const originalPostsMap = await this.loadOriginalPosts(posts);
+      const originalPostsMap = await this.loadOriginalPosts(posts, userId);
       const likedPostIds = await this.resolveLikedPostIds(posts, userId);
       return posts.map((post) =>
         this.toPostResponse(
@@ -251,6 +262,7 @@ export class PostService {
     postId: string,
     page?: number,
     size?: number,
+    viewerUserId?: string,
   ): Promise<CommentResponseDto[]> {
     try {
       const targetPost = await this.postRepository.findOne({
@@ -260,6 +272,7 @@ export class PostService {
       if (!targetPost || targetPost.author?.isBlock || targetPost.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
+      await this.assertPostVisibleToViewer(targetPost, viewerUserId);
 
       const normalizedPage = Math.max(0, page ?? 0);
       const normalizedSize = Math.min(Math.max(size ?? 20, 1), 50);
@@ -328,17 +341,20 @@ export class PostService {
         .orderBy('post.createdAt', 'DESC')
         .addOrderBy('post.id', 'DESC')
         .take(this.normalizeLimit(limit));
+      this.applyVisibilityFilter(queryBuilder, viewerUserId);
 
       await this.applyAfterCursor(queryBuilder, after);
       const posts = await queryBuilder.getMany();
-      const originalPostsMap = await this.loadOriginalPosts(posts);
+      const originalPostsMap = await this.loadOriginalPosts(posts, viewerUserId);
       const likedPostIds = await this.resolveLikedPostIds(posts, viewerUserId);
-      return posts.map((post) =>
-        this.toPostResponse(
-          post,
-          true,
-          originalPostsMap,
-          likedPostIds.has(post.id),
+      return posts.flatMap((post) =>
+        this.expandVideoPostResponse(
+          this.toPostResponse(
+            post,
+            true,
+            originalPostsMap,
+            likedPostIds.has(post.id),
+          ),
         ),
       );
     } catch (error) {
@@ -366,6 +382,7 @@ export class PostService {
     if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
       throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
     }
+    await this.assertPostVisibleToViewer(post, userId);
 
     const hasVideo = (post.attachments ?? []).some(
       (att) => att.media?.resourceType?.toUpperCase() === EMediaType.VIDEO,
@@ -413,6 +430,7 @@ export class PostService {
       if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
+      await this.assertPostVisibleToViewer(post, userId);
 
       let parentComment: PostCommentEntity | null = null;
       if (dto.parentCommentId) {
@@ -540,6 +558,7 @@ export class PostService {
       if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
+      await this.assertPostVisibleToViewer(post, userId);
 
       const existingLike = await this.postLikeRepository.findOne({
         where: {
@@ -605,6 +624,7 @@ export class PostService {
       if (!post || post.author?.isBlock || post.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
+      await this.assertPostVisibleToViewer(post, userId);
 
       const existingSave = await this.postSaveRepository.findOne({
         where: {
@@ -666,6 +686,7 @@ export class PostService {
       if (!originalPost || originalPost.author?.isBlock || originalPost.isHiddenByAdmin) {
         throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
       }
+      await this.assertPostVisibleToViewer(originalPost, userId);
 
       const sharedContent = dto?.content?.trim() ?? '';
       const sharedVisibilityRaw = dto?.visibility ?? dto?.privacy;
@@ -972,9 +993,12 @@ export class PostService {
   private createBasePostQuery(options?: {
     includeHiddenByAdmin?: boolean;
     includeBlockedAuthors?: boolean;
+    viewerUserId?: string;
+    skipVisibilityFilter?: boolean;
   }): SelectQueryBuilder<PostEntity> {
     const includeHiddenByAdmin = options?.includeHiddenByAdmin === true;
     const includeBlockedAuthors = options?.includeBlockedAuthors === true;
+    const skipVisibilityFilter = options?.skipVisibilityFilter === true;
 
     const queryBuilder = this.postRepository
       .createQueryBuilder('post')
@@ -998,7 +1022,114 @@ export class PostService {
       }
     }
 
+    if (!skipVisibilityFilter) {
+      this.applyVisibilityFilter(queryBuilder, options?.viewerUserId);
+    }
+
     return queryBuilder;
+  }
+
+  private applyVisibilityFilter(
+    queryBuilder: SelectQueryBuilder<PostEntity>,
+    viewerUserId?: string,
+  ): void {
+    const normalizedViewerId = viewerUserId?.trim();
+    if (!normalizedViewerId) {
+      queryBuilder.andWhere('post.visibility = :publicVisibility', {
+        publicVisibility: EPostVisibility.PUBLIC,
+      });
+      return;
+    }
+
+    queryBuilder.andWhere(
+      `(
+        post.visibility = :publicVisibility
+        OR author.id = :viewerUserId
+        OR (
+          post.visibility = :friendsVisibility
+          AND EXISTS (
+            SELECT 1
+            FROM friends friend
+            WHERE friend.status = :acceptedFriendStatus
+              AND (
+                (friend.user1Id = author.id AND friend.user2Id = :viewerUserId)
+                OR (friend.user2Id = author.id AND friend.user1Id = :viewerUserId)
+              )
+          )
+        )
+      )`,
+      {
+        publicVisibility: EPostVisibility.PUBLIC,
+        friendsVisibility: EPostVisibility.FRIENDS,
+        acceptedFriendStatus: EFriendshipStatus.ACCEPTED,
+        viewerUserId: normalizedViewerId,
+      },
+    );
+  }
+
+  private async assertPostVisibleToViewer(
+    post: PostEntity,
+    viewerUserId?: string,
+  ): Promise<void> {
+    const canView = await this.canViewerAccessPost(post, viewerUserId);
+    if (!canView) {
+      throw new CustomException(HttpStatus.NOT_FOUND, 'POST_NOT_FOUND', 'Post not found');
+    }
+  }
+
+  private async canViewerAccessPost(
+    post: PostEntity,
+    viewerUserId?: string,
+  ): Promise<boolean> {
+    const authorId = post.author?.id;
+    if (!authorId) {
+      return false;
+    }
+
+    const normalizedViewerId = viewerUserId?.trim();
+    if (normalizedViewerId && normalizedViewerId === authorId) {
+      return true;
+    }
+
+    switch (post.visibility) {
+      case EPostVisibility.PUBLIC:
+        return true;
+      case EPostVisibility.PRIVATE:
+        return false;
+      case EPostVisibility.FRIENDS:
+        if (!normalizedViewerId) {
+          return false;
+        }
+        return this.isAcceptedFriend(authorId, normalizedViewerId);
+      default:
+        return false;
+    }
+  }
+
+  private async isAcceptedFriend(
+    authorId: string,
+    viewerUserId: string,
+  ): Promise<boolean> {
+    const relation = await this.friendRepository
+      .createQueryBuilder('friend')
+      .leftJoin('friend.user1', 'user1')
+      .leftJoin('friend.user2', 'user2')
+      .where(
+        `(
+          (user1.id = :authorId AND user2.id = :viewerUserId)
+          OR (user1.id = :viewerUserId AND user2.id = :authorId)
+        )`,
+        {
+          authorId,
+          viewerUserId,
+        },
+      )
+      .andWhere('friend.status = :acceptedStatus', {
+        acceptedStatus: EFriendshipStatus.ACCEPTED,
+      })
+      .getOne();
+
+    return Boolean(relation);
   }
 
   private async applyAfterCursor(
@@ -1080,6 +1211,7 @@ export class PostService {
 
   private async loadOriginalPosts(
     posts: PostEntity[],
+    viewerUserId?: string,
   ): Promise<Map<string, PostEntity>> {
     const originalPostIds = [
       ...new Set(
@@ -1092,18 +1224,19 @@ export class PostService {
       return new Map<string, PostEntity>();
     }
 
-    const originalPosts = await this.postRepository
+    const originalPostsQuery = this.postRepository
       .createQueryBuilder('post')
       .leftJoinAndSelect('post.author', 'author')
       .leftJoinAndSelect('post.attachments', 'attachments')
       .leftJoinAndSelect('attachments.media', 'media')
       .where('post.id IN (:...originalPostIds)', { originalPostIds })
       .andWhere('author.isBlock = :authorVisible', { authorVisible: false })
-      .andWhere('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false })
-      .getMany();
+      .andWhere('post.isHiddenByAdmin = :hiddenByAdmin', { hiddenByAdmin: false });
+    this.applyVisibilityFilter(originalPostsQuery, viewerUserId);
+    const visibleOriginalPosts = await originalPostsQuery.getMany();
 
     return new Map(
-      originalPosts.map((originalPost) => [originalPost.id, originalPost]),
+      visibleOriginalPosts.map((originalPost) => [originalPost.id, originalPost]),
     );
   }
 
@@ -1201,6 +1334,7 @@ export class PostService {
       displayName: post.author.displayName?.trim() || post.author.username,
       userAvatar: post.author.avatarUrl ?? '',
       content: post.content,
+      visibility: post.visibility,
       type: post.type,
       kind: firstMedia?.kind ?? 'TEXT',
       createdAt: post.createdAt.toISOString(),
@@ -1213,6 +1347,24 @@ export class PostService {
       media,
       mediaUrls: media.map((item) => item.cdnUrl),
     };
+  }
+
+  private expandVideoPostResponse(post: PostResponseDto): PostResponseDto[] {
+    const videoMedia = (post.media ?? []).filter(
+      (item) => item.kind === 'VIDEO' && item.cdnUrl,
+    );
+
+    if (videoMedia.length === 0) {
+      return [];
+    }
+
+    return videoMedia.map((item) => ({
+      ...post,
+      kind: 'VIDEO',
+      cdnUrl: item.cdnUrl,
+      media: [item],
+      mediaUrls: [item.cdnUrl],
+    }));
   }
 
   private async resolveLikedPostIds(

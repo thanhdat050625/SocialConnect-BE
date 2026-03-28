@@ -147,11 +147,12 @@ export class PostController {
   @UseGuards(JwtAuthGuard)
   @Get(':postId/comments')
   async getPostComments(
+    @Req() req: JwtRequest,
     @Param('postId') postId: string,
     @Query('page', new DefaultValuePipe(0), ParseIntPipe) page: number,
     @Query('size', new DefaultValuePipe(20), ParseIntPipe) size: number,
   ) {
-    return this.postService.getPostComments(postId, page, size);
+    return this.postService.getPostComments(postId, page, size, req.user?.sub ?? '');
   }
 
   @UseGuards(JwtAuthGuard)
@@ -162,7 +163,7 @@ export class PostController {
     const [result, sender, post] = await Promise.all([
       this.postService.createComment(postId, commenterId, dto),
       this.userService.getUserById(commenterId),
-      this.postService.getPostById(postId).catch(() => null),
+      this.postService.getPostById(postId, commenterId).catch(() => null),
     ]);
 
     if(!postId){
@@ -197,10 +198,11 @@ export class PostController {
   @Post(':postId/like')
   @HttpCode(HttpStatus.NO_CONTENT)
   async likePost(@Param('postId') postId: string, @Req() req: JwtRequest) {
+    const viewerUserId = req.user?.sub ?? '';
     const [result, sender, post] = await Promise.all([
-      this.postService.toggleLike(postId, req.user?.sub ?? ''),
-      this.userService.getUserById(req.user?.sub ?? ''),
-      this.postService.getPostById(postId).catch(() => null),
+      this.postService.toggleLike(postId, viewerUserId),
+      this.userService.getUserById(viewerUserId),
+      this.postService.getPostById(postId, viewerUserId).catch(() => null),
     ]);
 
     if(!postId){
@@ -208,7 +210,7 @@ export class PostController {
     }
 
     try {
-      if (post && post.userId !== req.user?.sub) {
+      if (post && post.userId !== viewerUserId) {
         const senderName =
           sender.displayName?.trim() || sender.username || 'Một người dùng';
 

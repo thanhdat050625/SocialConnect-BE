@@ -109,6 +109,7 @@ export class PostResponseDto {
   displayName: string;
   userAvatar: string;
   content: string;
+  visibility: string;
   type: string;
   kind: string;
   createdAt: string;
