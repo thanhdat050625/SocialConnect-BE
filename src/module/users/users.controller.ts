@@ -232,4 +232,12 @@ export class UsersController {
     return this.userService.deleteFriend(req.user.sub, friendId);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Delete('me/friends/requests/:friendId/cancel')
+  async cancelFriendRequest(
+    @Req() req: JwtRequest,
+    @Param('friendId') friendId: string,
+  ) {
+    return this.userService.cancelFriendRequest(req.user.sub, friendId);
+  }
 }

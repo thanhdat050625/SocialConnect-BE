@@ -471,4 +471,30 @@ export class UserService {
       message: 'Friend deleted successfully',
     };
   }
+
+  async cancelFriendRequest(userId: string, friendId: string) {
+  const relation = await this.friendRepository
+    .createQueryBuilder('friend')
+    .leftJoin('friend.user1', 'user1')
+    .leftJoin('friend.user2', 'user2')
+    .where('(user1.id = :userId AND user2.id = :friendId)', {
+      userId,
+      friendId,
+    })
+    .andWhere('friend.status = :status', {
+      status: EFriendshipStatus.PENDING,
+    })
+    .getOne();
+
+  if (!relation) {
+    throw new NotFoundException('Friend request not found or already accepted/rejected');
+  }
+
+  await this.friendRepository.delete(relation.id);
+
+  return {
+    success: true,
+    message: 'Friend request canceled successfully',
+  };
+}
 }
