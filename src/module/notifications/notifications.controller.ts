@@ -46,4 +46,16 @@ export class NotificationsController {
   ) {
     return this.notificationsService.markAsRead(notificationId, req.user.sub);
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('unseen-count')
+  async getUnseenCount(@Req() req: JwtRequest) {
+    return this.notificationsService.getUnseenCount(req.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('seen')
+  async markAllAsSeen(@Req() req: JwtRequest) {
+    return this.notificationsService.markAllAsSeen(req.user.sub);
+  }
 }

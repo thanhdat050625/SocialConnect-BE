@@ -20,7 +20,9 @@ export class NotificationsService {
   constructor(
     @InjectRepository(NotificationEntity)
     private readonly notificationRepository: Repository<NotificationEntity>,
-  ) {}
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+  ) { }
 
   async createNotification(
     input: CreateNotificationInput,
@@ -99,5 +101,25 @@ export class NotificationsService {
       message: 'Notification marked as read',
       data: notification,
     };
+  }
+
+  async getUnseenCount(userId: string) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+
+    const count = await this.notificationRepository
+      .createQueryBuilder('noti')
+      .where('noti.user = :userId', { userId })
+      .andWhere('noti.createAt > :lastSeen', { lastSeen: user?.lastSeenNotiAt })
+      .getCount();
+    console.log(count);
+
+    return { unseenCount: count };
+  }
+
+  async markAllAsSeen(userId: string) {
+    await this.userRepository.update(userId, {
+      lastSeenNotiAt: new Date(),
+    });
+    return { success: true };
   }
 }

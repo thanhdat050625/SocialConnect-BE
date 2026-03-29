@@ -70,6 +70,9 @@ export class UserEntity {
   @Column({ default: false })
   isBlock: boolean;
 
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  lastSeenNotiAt: Date;
+
   @OneToOne(() => UserLocationEntity, (location) => location.user)
   location: UserLocationEntity;
 
