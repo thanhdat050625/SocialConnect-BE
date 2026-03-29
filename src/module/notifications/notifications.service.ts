@@ -68,6 +68,25 @@ export class NotificationsService {
 
     const [items, total] = await this.notificationRepository.findAndCount({
       where,
+      relations: {
+        user: true,
+      },
+      select: {
+        id: true,
+        type: true,
+        sourceType: true,
+        sourceId: true,
+        content: true,
+        url: true,
+        metadata: true,
+        isRead: true,
+        createAt: true,
+        user: {
+          id: true,
+          displayName: true,
+          avatarUrl: true,
+        }
+      },
       order: { createAt: 'DESC' },
       take: limit,
       skip: offset,
