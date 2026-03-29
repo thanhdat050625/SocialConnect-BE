@@ -42,6 +42,7 @@ export class SearchUserItemDto {
   username: string;
   avatarUrl: string | null;
   isFriend: boolean;
+  friendshipStatus: 'NONE' | 'FRIEND' | 'REQUEST_SENT' | 'REQUEST_RECEIVED';
 }
 
 export class SearchPostItemDto {

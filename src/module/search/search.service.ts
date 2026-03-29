@@ -68,6 +68,7 @@ export class SearchService {
             "(LOWER(COALESCE(user.displayName, '')) LIKE :keyword OR LOWER(user.username) LIKE :keyword)",
             { keyword: lowerKeyword },
           )
+          .andWhere('user.id != :currentUserId', { currentUserId })
           .orderBy('user.displayName', 'ASC')
           .addOrderBy('user.username', 'ASC');
 
@@ -127,8 +128,8 @@ export class SearchService {
       .createQueryBuilder('friend')
       .leftJoinAndSelect('friend.user1', 'user1')
       .leftJoinAndSelect('friend.user2', 'user2')
-      .where('friend.status = :accepted', {
-        accepted: EFriendshipStatus.ACCEPTED,
+      .where('friend.status IN (:...statuses)', {
+        statuses: [EFriendshipStatus.ACCEPTED, EFriendshipStatus.PENDING],
       })
       .andWhere(
         '((user1.id = :currentUserId AND user2.id IN (:...userIds)) OR (user2.id = :currentUserId AND user1.id IN (:...userIds)))',
@@ -139,24 +140,39 @@ export class SearchService {
       )
       .getMany();
 
-    const friendIdSet = new Set<string>();
+    const friendshipStatusMap = new Map<
+      string,
+      'NONE' | 'FRIEND' | 'REQUEST_SENT' | 'REQUEST_RECEIVED'
+    >();
     for (const friend of friendRows) {
       const user1Id = friend.user1?.id;
       const user2Id = friend.user2?.id;
+      const isAccepted = friend.status === EFriendshipStatus.ACCEPTED;
+
       if (user1Id === currentUserId && user2Id) {
-        friendIdSet.add(user2Id);
+        friendshipStatusMap.set(
+          user2Id,
+          isAccepted ? 'FRIEND' : 'REQUEST_SENT',
+        );
       } else if (user2Id === currentUserId && user1Id) {
-        friendIdSet.add(user1Id);
+        friendshipStatusMap.set(
+          user1Id,
+          isAccepted ? 'FRIEND' : 'REQUEST_RECEIVED',
+        );
       }
     }
 
-    return users.map((user) => ({
-      id: user.id,
-      displayName: user.displayName?.trim() || user.username,
-      username: user.username,
-      avatarUrl: user.avatarUrl ?? null,
-      isFriend: friendIdSet.has(user.id),
-    }));
+    return users.map((user) => {
+      const friendshipStatus = friendshipStatusMap.get(user.id) ?? 'NONE';
+      return {
+        id: user.id,
+        displayName: user.displayName?.trim() || user.username,
+        username: user.username,
+        avatarUrl: user.avatarUrl ?? null,
+        isFriend: friendshipStatus === 'FRIEND',
+        friendshipStatus,
+      };
+    });
   }
 
   private toSearchPost(post: PostEntity): SearchPostItemDto {
