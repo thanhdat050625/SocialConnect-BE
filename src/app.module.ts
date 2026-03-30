@@ -20,7 +20,6 @@ import { PostSaveEntity } from './core/entities/post-save.entity';
 import { PostEntity } from './core/entities/post.entity';
 import { ReportEntity } from './core/entities/report.entity';
 import { TokenBlacklistEntity } from './core/entities/token-black-list.entity';
-import { UserLocationEntity } from './core/entities/user-location.entity';
 import { UserEntity } from './core/entities/user.entity';
 import { CustomThrottlerGuard } from './core/security/throttler/custom-throttler.guard';
 import { ENV_VARS } from './constants/env.constants';
@@ -69,7 +68,6 @@ import { CallsModule } from './module/calls/calls.module';
         database: configService.get<string>(ENV_VARS.DB_DATABASE),
         entities: [
           UserEntity,
-          UserLocationEntity,
           PostEntity,
           PostLikeEntity,
           PostSaveEntity,

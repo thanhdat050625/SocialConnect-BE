@@ -6,7 +6,6 @@ import {
   OneToMany,
 } from 'typeorm';
 import { EUserGender, EUserRole } from './enum.entity';
-import { UserLocationEntity } from './user-location.entity';
 import { PostEntity } from './post.entity';
 import { PostLikeEntity } from './post-like.entity';
 import { PostSaveEntity } from './post-save.entity';
@@ -72,9 +71,6 @@ export class UserEntity {
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   lastSeenNotiAt: Date;
-
-  @OneToOne(() => UserLocationEntity, (location) => location.user)
-  location: UserLocationEntity;
 
   @OneToMany(() => PostEntity, (post) => post.author)
   posts: PostEntity[];
