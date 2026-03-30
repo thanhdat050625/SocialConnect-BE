@@ -1,4 +1,4 @@
-# SocialConnect-Server - Hệ thống Backend cho Mạng xã hội
+# SocialConnect-Server - Hệ thống của ứng dụng Tương tác Mạng xã hội
 
 **SocialConnect-Server** là trung tâm xử lý dữ liệu và logic cho ứng dụng mạng xã hội SocialConnect. Dự án được xây dựng trên nền tảng **NestJS** (Node.js framework) với kiến trúc modular, đảm bảo khả năng mở rộng (scalability) và hiệu năng cao cho các tính năng thời gian thực.
 
