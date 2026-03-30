@@ -195,7 +195,6 @@ export class ConversationsService {
         );
       }
 
-      // Reuse existing 1-1 conversation if both participants already exist there.
       if (dedupedParticipantIds.length === 1) {
         const allMyConversations = await this.conversationRepository
           .createQueryBuilder('conversation')

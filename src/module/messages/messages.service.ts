@@ -338,7 +338,6 @@ export class MessagesService {
 
   async markMessagesAsRead(conversationId: string, currentUserId: string) {
     try {
-      // Đánh dấu tất cả các tin nhắn của ĐỐI PHƯƠNG trong conversation này là đã đọc
       const updateResult = await this.messageRepository
         .createQueryBuilder()
         .update(MessageEntity)

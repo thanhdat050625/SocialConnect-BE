@@ -8,7 +8,6 @@ import { LoggingInterceptor } from './core/common/interceptors/logging.intercept
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  // Keep compatibility with FE route GET /videos while other APIs stay under /api.
   app.setGlobalPrefix('api', {
     exclude: [{ path: 'videos', method: RequestMethod.GET }],
   });
@@ -22,8 +21,6 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new LoggingInterceptor());
-  // await app.listen(Number(process.env[ENV_VARS.PORT] ?? 3000));
-  // await app.listen(Number(process.env[ENV_VARS.PORT]) || 3000, '0.0.0.0');
   await app.listen(Number(process.env[ENV_VARS.PORT]) || 3000, '0.0.0.0');
 }
 bootstrap();

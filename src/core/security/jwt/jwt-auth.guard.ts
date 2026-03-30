@@ -37,7 +37,6 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      // Verify with JwtModule config so sign/verify always use the same secret.
       const payload = await this.jwtService.verifyAsync(token);
       request.user = payload;
     } catch {

@@ -43,7 +43,6 @@ export class AuthController {
 
   @Post('register')
   async register(@Body() payload: RegisterDto) {
-    // Frontend flow: send OTP first, then register with mailOtp and receive access token.
     if (payload.mailOtp) {
       const verify = await this.otpService.verify(
         payload.email,
@@ -71,7 +70,6 @@ export class AuthController {
       });
     }
 
-    // Backward-compatible flow: validate and send OTP after caching registration payload.
     pendingUserCache.set(`pending_${payload.email}`, payload);
     await this.otpService.sendOtpToEmail(payload.email);
     return {

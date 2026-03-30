@@ -210,7 +210,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
         client.emit('unread_count_updated', { conversationId, unreadCount: 0 });
 
-        // 2. Emit cho NHỮNG NGƯỜI CÒN LẠI trong box để họ biết tin nhắn họ gửi đã được đọc
         const receiverIds = await this.conversationsService.getParticipantIds(
           conversationId,
           userId,
@@ -221,7 +220,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           if (socketId) {
             this.server.to(socketId).emit('messages_read', {
               conversationId,
-              userId, // ID người vừa đọc
+              userId,
               timestamp: new Date().toISOString(),
             });
           }

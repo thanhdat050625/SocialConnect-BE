@@ -15,7 +15,6 @@ export class MediaRequestDto {
   @IsOptional()
   secure_url?: string;
 
-  // Frontend currently sends "url". Keep alias for backward compatibility.
   @IsString()
   @IsOptional()
   url?: string;
