@@ -17,11 +17,11 @@ export class BlockEntity {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createAt: Date;
 
-  @ManyToOne(() => UserEntity, (user) => user.blocksInitiated)
+  @ManyToOne(() => UserEntity, (user) => user.blocksInitiated, { onDelete: 'CASCADE' })
   @JoinColumn()
   blocker: UserEntity;
 
-  @ManyToOne(() => UserEntity, (user) => user.blocksReceived)
+  @ManyToOne(() => UserEntity, (user) => user.blocksReceived, { onDelete: 'CASCADE' })
   @JoinColumn()
   blocked: UserEntity;
 }

@@ -33,7 +33,7 @@ export class MessageEntity {
   @Column({ default: false })
   isRead: boolean;
 
-  @ManyToOne(() => UserEntity, user => user.messages)
+  @ManyToOne(() => UserEntity, user => user.messages, { onDelete: 'CASCADE' })
   sender: UserEntity;
 
   @ManyToOne(

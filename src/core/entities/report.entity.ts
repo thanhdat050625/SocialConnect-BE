@@ -22,6 +22,6 @@ export class ReportEntity {
   @Column({ type: 'text', nullable: true })
   adminNote: string;
 
-  @ManyToOne(() => UserEntity, (user) => user.reports)
+  @ManyToOne(() => UserEntity, (user) => user.reports, { onDelete: 'CASCADE' })
   reporter: UserEntity;
 }

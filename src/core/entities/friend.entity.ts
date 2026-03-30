@@ -25,11 +25,11 @@ export class FriendEntity {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createAt: Date;
 
-  @ManyToOne(() => UserEntity, (user) => user.friendsInitiated)
+  @ManyToOne(() => UserEntity, (user) => user.friendsInitiated, { onDelete: 'CASCADE' })
   @JoinColumn()
   user1: UserEntity;
 
-  @ManyToOne(() => UserEntity, (user) => user.friendsReceived)
+  @ManyToOne(() => UserEntity, (user) => user.friendsReceived, { onDelete: 'CASCADE' })
   @JoinColumn()
   user2: UserEntity;
 }
